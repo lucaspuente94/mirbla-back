@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <style>
+    /* TODO: reemplazar con IBM Plex Sans en producción */
+    @page {
+      size: A4;
+      margin: 20mm 20mm 25mm 20mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      color: #1B2435;
+      background: #FAF8F5;
+      font-size: 10pt;
+      line-height: 1.5;
+      margin: 0;
+      padding: 0;
+    }
+
+    .encabezado {
+      margin-bottom: 16pt;
+      border-bottom: 1pt solid #1B2435;
+      padding-bottom: 8pt;
+    }
+
+    .encabezado p {
+      margin: 2pt 0;
+    }
+
+    .titulo-oferta {
+      font-size: 14pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      text-align: center;
+      color: #1B2435;
+      margin-bottom: 4pt;
+    }
+
+    .subtitulo-budget {
+      font-size: 10pt;
+      text-align: center;
+      color: #C0392B;
+      margin-bottom: 10pt;
+    }
+
+    .rotulo {
+      font-weight: bold;
+      color: #C0392B;
+    }
+
+    .condicion-general {
+      margin-bottom: 12pt;
+      border-left: 3pt solid #1B2435;
+      padding-left: 8pt;
+    }
+
+    .condicion-titulo {
+      font-weight: bold;
+      text-transform: uppercase;
+      font-size: 9pt;
+      margin-bottom: 4pt;
+    }
+
+    /* Tabla de ítems */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10pt;
+      font-size: 9.5pt;
+    }
+
+    th {
+      background-color: #1B2435;
+      color: #FAF8F5;
+      padding: 5pt 6pt;
+      text-align: left;
+      font-weight: bold;
+    }
+
+    td {
+      padding: 4pt 6pt;
+      border-bottom: 0.5pt solid #ccc;
+    }
+
+    tr:nth-child(even) td {
+      background-color: #F0EDE8;
+    }
+
+    td.numero {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Totales */
+    .totales {
+      width: 100%;
+      margin-bottom: 12pt;
+    }
+
+    .totales table {
+      width: 50%;
+      margin-left: auto;
+    }
+
+    .totales td {
+      padding: 3pt 6pt;
+    }
+
+    .totales td.label {
+      font-weight: bold;
+      text-align: right;
+    }
+
+    .totales td.valor {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      min-width: 80pt;
+    }
+
+    .total-final td {
+      border-top: 1pt solid #1B2435;
+      font-weight: bold;
+      font-size: 11pt;
+    }
+
+    /* Condiciones */
+    .condiciones {
+      margin-top: 10pt;
+    }
+
+    .condicion-row {
+      display: flex;
+      margin-bottom: 4pt;
+    }
+
+    .condicion-label {
+      font-weight: bold;
+      min-width: 160pt;
+      flex-shrink: 0;
+    }
+
+    /* Firma */
+    .firma {
+      margin-top: 20pt;
+      text-align: right;
+    }
+
+    .firma-linea {
+      border-top: 0.5pt solid #1B2435;
+      padding-top: 4pt;
+      display: inline-block;
+      min-width: 150pt;
+      text-align: center;
+    }
+
+    .footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      font-size: 7.5pt;
+      color: #888;
+      border-top: 0.5pt solid #ccc;
+      padding-top: 3pt;
+      text-align: center;
+    }
+
+    .nota-pago {
+      margin-top: 8pt;
+      font-size: 9pt;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Footer fijo -->
+  <div class="footer" th:text="${footer}"></div>
+
+  <!-- Título -->
+  <div class="titulo-oferta">OFERTA COMERCIAL</div>
+  <div class="subtitulo-budget" th:if="${'budget'.equals(cotizacion.tipoPropuesta)}">— BUDGETARIA —</div>
+
+  <!-- Encabezado -->
+  <div class="encabezado">
+    <p>
+      <span class="rotulo">Ref. Int.:</span>
+      <span th:text="${cotizacion.referenciaInterna}"></span>
+      <span th:if="${cotizacion.revision > 1}">
+        &nbsp;&nbsp;<span class="rotulo">Rev.</span> <span th:text="${cotizacion.revision}"></span>
+      </span>
+    </p>
+    <p th:if="${cotizacion.prNumero != null and !cotizacion.prNumero.isEmpty()}">
+      <span class="rotulo">P.R.:</span>
+      <span th:text="${cotizacion.prNumero}"></span>
+    </p>
+    <p>
+      <span class="rotulo">Señores:</span>
+      <span th:text="${clienteNombre}"></span>
+      <span th:if="${clienteFinalNombre != null}">
+        &nbsp;/&nbsp;<span th:text="${clienteFinalNombre}"></span>
+      </span>
+    </p>
+    <p th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">
+      <span class="rotulo">Proyecto:</span>
+      <span th:text="${cotizacion.proyecto}"></span>
+    </p>
+    <p>
+      <span class="rotulo">Fecha:</span>
+      <span th:text="${fechaDisplay}"></span>
+    </p>
+    <p>
+      <span class="rotulo">Moneda:</span>
+      <span th:text="${oferta.moneda}"></span>
+    </p>
+  </div>
+
+  <!-- Condición general de contratación -->
+  <div class="condicion-general" th:if="${oferta.condicionesGenerales != null and !oferta.condicionesGenerales.isEmpty()}">
+    <div class="condicion-titulo">CONDICIÓN GENERAL DE CONTRATACIÓN</div>
+    <p th:text="${oferta.condicionesGenerales}"></p>
+  </div>
+
+  <!-- Tabla de ítems -->
+  <table>
+    <thead>
+      <tr>
+        <th style="width:8%">N°</th>
+        <th style="width:50%">Descripción</th>
+        <th style="width:8%;text-align:right">Cant.</th>
+        <th style="width:17%;text-align:right">Precio Unit.</th>
+        <th style="width:17%;text-align:right">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="fila : ${filas}">
+        <td th:text="${fila.numeroDisplay}"></td>
+        <td th:text="${fila.descripcion}"></td>
+        <td class="numero" th:text="${fila.cantidad}"></td>
+        <td class="numero" th:text="${#numbers.formatDecimal(fila.precioUnitario, 1, 'COMMA', 2, 'POINT')}"></td>
+        <td class="numero" th:text="${#numbers.formatDecimal(fila.subtotal, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr th:if="${filas.isEmpty()}">
+        <td colspan="5" style="text-align:center;color:#888">Sin ítems con precio</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Totales -->
+  <div class="totales">
+    <table>
+      <tr>
+        <td class="label">Subtotal:</td>
+        <td class="valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(subtotalSinIva, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr>
+        <td class="label" th:text="'IVA (' + oferta.ivaPct + '%):'"></td>
+        <td class="valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(ivaMonto, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr class="total-final">
+        <td class="label">TOTAL:</td>
+        <td class="valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(totalConIva, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Condiciones comerciales -->
+  <div class="condiciones">
+    <table style="border:none;width:100%">
+      <tr th:if="${oferta.formaPago != null and !oferta.formaPago.isEmpty()}">
+        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Forma de pago:</td>
+        <td style="border:none;padding:3pt 0" th:text="${oferta.formaPago}"></td>
+      </tr>
+      <tr th:if="${oferta.plazoEntregaDias != null}">
+        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Plazo de entrega:</td>
+        <td style="border:none;padding:3pt 0" th:text="${oferta.plazoEntregaDias + ' días hábiles desde recepción de OC'}"></td>
+      </tr>
+      <tr th:if="${oferta.lugarEntrega != null and !oferta.lugarEntrega.isEmpty()}">
+        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Lugar de entrega:</td>
+        <td style="border:none;padding:3pt 0" th:text="${oferta.lugarEntrega}"></td>
+      </tr>
+      <tr th:if="${oferta.validezDias != null}">
+        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Validez:</td>
+        <td style="border:none;padding:3pt 0">
+          <span th:text="${oferta.validezDias + ' días'}"></span>
+          <span th:if="${validezFecha != null}" th:text="' (hasta el ' + validezFecha + ')'"></span>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Leyenda de orden de compra -->
+  <div class="nota-pago" th:if="${oferta.leyendaOc != null and !oferta.leyendaOc.isEmpty()}">
+    <p th:text="${oferta.leyendaOc}"></p>
+  </div>
+
+  <!-- Nota de condiciones de pago -->
+  <div class="nota-pago" th:if="${oferta.notaComercial != null and !oferta.notaComercial.isEmpty()}">
+    <p th:text="${oferta.notaComercial}"></p>
+  </div>
+
+  <!-- Firma -->
+  <div class="firma">
+    <div class="firma-linea">
+      <p style="margin:0;font-weight:bold">Departamento Comercial</p>
+      <p style="margin:0">MIRBLA S.A.</p>
+    </div>
+  </div>
+
+</body>
+</html>

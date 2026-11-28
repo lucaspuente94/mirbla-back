@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <style>
+    /* TODO: reemplazar con IBM Plex Sans/Mono en producción cuando las fuentes estén disponibles */
+    @page {
+      size: A4;
+      margin: 20mm 20mm 25mm 20mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      color: #1B2435;
+      background: #FAF8F5;
+      font-size: 10pt;
+      line-height: 1.5;
+      margin: 0;
+      padding: 0;
+    }
+
+    .encabezado {
+      margin-bottom: 18pt;
+      border-bottom: 1pt solid #1B2435;
+      padding-bottom: 10pt;
+    }
+
+    .encabezado p {
+      margin: 2pt 0;
+    }
+
+    .rotulo {
+      font-weight: bold;
+      color: #C0392B;
+    }
+
+    .intro {
+      margin-bottom: 14pt;
+    }
+
+    .seccion-titulo {
+      font-size: 10pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.5pt;
+      color: #1B2435;
+      margin-top: 16pt;
+      margin-bottom: 6pt;
+      border-bottom: 0.5pt solid #ccc;
+      padding-bottom: 2pt;
+    }
+
+    .item-titulo {
+      font-size: 11pt;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-top: 20pt;
+      margin-bottom: 6pt;
+      border-bottom: 1pt solid #1B2435;
+      padding-bottom: 3pt;
+      page-break-after: avoid;
+    }
+
+    .bloque-titulo {
+      font-weight: bold;
+      margin-top: 10pt;
+      margin-bottom: 4pt;
+      page-break-after: avoid;
+    }
+
+    .bloque {
+      page-break-inside: avoid;
+      margin-bottom: 8pt;
+    }
+
+    p {
+      margin: 3pt 0;
+    }
+
+    ul {
+      margin: 2pt 0 4pt 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .bullet-1 {
+      margin-left: 10pt;
+      padding-left: 8pt;
+      position: relative;
+    }
+
+    .bullet-1::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+    }
+
+    .bullet-2 {
+      margin-left: 20pt;
+      padding-left: 8pt;
+      position: relative;
+    }
+
+    .bullet-2::before {
+      content: "–";
+      position: absolute;
+      left: 0;
+    }
+
+    .bullet-3 {
+      margin-left: 30pt;
+      padding-left: 8pt;
+      position: relative;
+    }
+
+    .bullet-3::before {
+      content: "○";
+      position: absolute;
+      left: 0;
+    }
+
+    .detalle-puntual {
+      font-style: italic;
+      color: #555;
+      margin-top: 4pt;
+      margin-bottom: 4pt;
+    }
+
+    .nota-lista {
+      margin-top: 4pt;
+    }
+
+    .nota-item {
+      margin-bottom: 6pt;
+    }
+
+    .nota-desvio {
+      border-left: 2pt solid #C0392B;
+      padding-left: 6pt;
+    }
+
+    .garantia {
+      margin-top: 14pt;
+      border-top: 0.5pt solid #ccc;
+      padding-top: 8pt;
+    }
+
+    .garantia-titulo {
+      font-weight: bold;
+      text-transform: uppercase;
+      font-size: 9pt;
+      margin-bottom: 4pt;
+    }
+
+    .footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      font-size: 7.5pt;
+      color: #888;
+      border-top: 0.5pt solid #ccc;
+      padding-top: 3pt;
+      text-align: center;
+    }
+
+    .cantidad-badge {
+      font-size: 9pt;
+      color: #555;
+      margin-left: 6pt;
+    }
+
+    .item-tag {
+      font-size: 9pt;
+      color: #555;
+      margin-bottom: 4pt;
+    }
+
+    .item-codigo {
+      font-family: monospace;
+      font-size: 0.75em;
+      color: #555;
+      margin: 2px 0 8px 0;
+    }
+
+    .bomba-tabla {
+      border-collapse: collapse;
+      width: 100%;
+      margin-bottom: 8pt;
+      font-size: 9pt;
+    }
+
+    .bomba-tabla th, .bomba-tabla td {
+      border: 0.5pt solid #ccc;
+      padding: 3pt 6pt;
+      text-align: left;
+    }
+
+    .bomba-tabla th {
+      background: #f0f0f0;
+      font-weight: bold;
+    }
+
+    .flag-confirmar {
+      font-variant: small-caps;
+      color: #888;
+      font-size: 0.8em;
+      display: block;
+      margin-top: 4px;
+    }
+
+    .intro-parrafo {
+      margin-bottom: 10pt;
+    }
+
+    .condiciones-bloque {
+      margin-bottom: 12pt;
+    }
+
+    .condiciones-titulo {
+      font-weight: bold;
+      margin-bottom: 4pt;
+    }
+
+    .condiciones-lista {
+      margin: 0;
+      padding: 0 0 0 16pt;
+      list-style: disc;
+    }
+
+    .condiciones-lista li {
+      margin-bottom: 2pt;
+    }
+
+    .texto-puente {
+      margin-bottom: 12pt;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Footer fijo en todas las páginas -->
+  <div class="footer" th:text="${footer}"></div>
+
+  <!-- Encabezado de la oferta -->
+  <div class="encabezado">
+    <p>
+      <span class="rotulo">Ref. Int.:</span>
+      <span th:text="${cotizacion.referenciaInterna}"></span>
+      <span th:if="${cotizacion.revision > 1}">
+        &nbsp;&nbsp;
+        <span class="rotulo">Rev.</span>
+        <span th:text="${cotizacion.revision}"></span>
+      </span>
+    </p>
+    <p th:if="${cotizacion.prNumero != null and !cotizacion.prNumero.isEmpty()}">
+      <span class="rotulo">P.R.:</span>
+      <span th:text="${cotizacion.prNumero}"></span>
+    </p>
+    <p>
+      <span class="rotulo">Señores:</span>
+      <span th:text="${clienteNombre}"></span>
+      <span th:if="${clienteFinalNombre != null}">
+        &nbsp;/&nbsp;<span th:text="${clienteFinalNombre}"></span>
+      </span>
+    </p>
+    <p th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">
+      <span class="rotulo">Proyecto:</span>
+      <span th:text="${cotizacion.proyecto}"></span>
+    </p>
+    <p>
+      <span class="rotulo">Fecha:</span>
+      <span th:text="${fechaDisplay}"></span>
+      <span th:if="${cotizacion.ciudad != null and !cotizacion.ciudad.isEmpty()}">
+        &nbsp;&mdash;&nbsp;<span th:text="${cotizacion.ciudad}"></span>
+      </span>
+    </p>
+    <p th:if="${'budget'.equals(cotizacion.tipoPropuesta)}">
+      <span class="rotulo">Tipo:</span> OFERTA BUDGETARIA (no vinculante)
+    </p>
+  </div>
+
+  <!-- Saludo -->
+  <div class="intro">
+    <p>De nuestra consideración:</p>
+  </div>
+
+  <!-- Intro generada por IntroService (variable "intro" inyectada en el contexto) -->
+  <p th:if="${intro}" class="intro-parrafo" th:text="${intro}"/>
+  <!-- Fallback si intro no fue inyectada (compatibilidad hacia atrás) -->
+  <div th:if="${intro == null or intro.isEmpty()}" class="intro">
+    <p>Atento a lo solicitado, tenemos el agrado de dirigirnos a Uds. con el motivo de cotizarles nuestra mejor propuesta técnico-comercial por los siguientes componentes.</p>
+  </div>
+
+  <!-- Condiciones de operación (si existen en el contexto) -->
+  <div th:if="${condiciones != null and not #lists.isEmpty(condiciones)}" class="condiciones-bloque">
+    <p class="condiciones-titulo">Condiciones de operación:</p>
+    <ul class="condiciones-lista">
+      <li th:each="cond : ${condiciones}"
+          th:text="${cond.parametroId + ': ' + cond.valorNumerico + (cond.observacion != null ? ' ' + cond.observacion : '')}"/>
+    </ul>
+  </div>
+
+  <!-- Texto puente generado por IntroService -->
+  <p th:if="${textoPuente}" class="texto-puente" th:text="${textoPuente}"/>
+
+  <!-- Ítems -->
+  <div th:each="item : ${items}">
+    <div class="item-titulo">
+      <span th:text="${item.etiqueta + ' — ' + item.titulo}"></span>
+      <span class="cantidad-badge" th:if="${item.cantidad > 1}" th:text="'(' + item.cantidad + ' unidades)'"></span>
+    </div>
+
+    <p th:if="${item.codigoConfiguracion != null and !item.codigoConfiguracion.isEmpty()}"
+       class="item-codigo" th:text="${item.codigoConfiguracion}"></p>
+
+    <p class="item-tag" th:if="${item.tag != null and !item.tag.isEmpty()}">
+      <span class="rotulo">TAG:</span> <span th:text="${item.tag}"></span>
+    </p>
+
+    <!-- Tabla de características de bomba -->
+    <table th:if="${item.bomba != null}" class="bomba-tabla">
+      <tr>
+        <th>Modelo</th>
+        <th>Golpes/min</th>
+        <th>Cabezal</th>
+        <th>Caudal mín (l/h)</th>
+        <th>Caudal máx (l/h)</th>
+        <th>Presión máx (bar)</th>
+      </tr>
+      <tr>
+        <td th:text="${item.bomba.nombre()}"></td>
+        <td th:text="${item.bomba.golpes()}"></td>
+        <td th:text="${item.bomba.cabezal() + ' — ' + item.bomba.cabezalDescripcion()}"></td>
+        <td th:text="${item.bomba.caudalMinLh()}"></td>
+        <td th:text="${item.bomba.caudalMaxLh()}"></td>
+        <td th:text="${item.bomba.presionMaxBar()}"></td>
+      </tr>
+    </table>
+
+    <!-- Bloques del ítem -->
+    <div th:each="bloque : ${item.bloques}" th:if="${bloque.incluido}" class="bloque">
+      <div class="bloque-titulo">
+        <span th:text="${bloque.titulo}"></span>
+      </div>
+
+      <p th:each="parrafo : ${bloque.parrafos}" th:text="${parrafo}"></p>
+
+      <ul th:if="${!bloque.bullets.isEmpty()}">
+        <li th:each="bullet : ${bloque.bullets}"
+            th:classappend="${'bullet-' + bullet.nivel()}"
+            th:text="${bullet.texto()}"></li>
+      </ul>
+
+      <p th:if="${bloque.detallePuntual != null and !bloque.detallePuntual.isEmpty()}"
+         class="detalle-puntual"
+         th:text="${'Aclaración: ' + bloque.detallePuntual}"></p>
+
+      <span th:if="${bloque.flagConfirmar}" class="flag-confirmar">A confirmar en ingeniería de detalle</span>
+    </div>
+
+    <!-- Detalle puntual del ítem (nivel ítem, no bloque) -->
+    <p th:if="${item.detallePuntual != null and !item.detallePuntual.isEmpty()}"
+       class="detalle-puntual"
+       th:text="${'Nota: ' + item.detallePuntual}"></p>
+  </div>
+
+  <!-- Notas aclaratorias -->
+  <div th:if="${!notas.isEmpty()}" class="nota-lista">
+    <div class="seccion-titulo"
+         th:text="${hayDesvios ? 'NOTAS ACLARATORIAS Y DESVÍOS' : 'NOTAS ACLARATORIAS'}"></div>
+    <div th:each="nota, stat : ${notas}" class="nota-item"
+         th:classappend="${'desvio'.equals(nota.tipo) ? ' nota-desvio' : ''}">
+      <span th:text="${stat.index + 1 + '. ' + nota.texto}"></span>
+    </div>
+  </div>
+
+  <!-- Garantía técnica -->
+  <div class="garantia" th:if="${garantia != null}">
+    <div class="garantia-titulo">GARANTÍA</div>
+    <p th:text="${garantia}"></p>
+  </div>
+
+</body>
+</html>
