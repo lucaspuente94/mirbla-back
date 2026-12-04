@@ -3,8 +3,9 @@ package ar.mirbla.cotizador.catalogo.dto;
 import java.util.List;
 
 /**
- * DTO de un nodo del árbol de opciones del nomenclador.
- * Incluye los hijos directos para construir el árbol en el frontend.
+ * Nodo del árbol del nomenclador que consume el configurador:
+ * posición (nivel 1) → código (nivel 2) → sub-código (nivel 3).
+ * {@code seleccion} solo viene en el nivel 1.
  */
 public record OpcionSistemaDto(
         String id,
@@ -17,5 +18,6 @@ public record OpcionSistemaDto(
         String textoPdf,
         Integer valorNumerico,
         short orden,
+        String seleccion,
         List<OpcionSistemaDto> hijos
 ) {}

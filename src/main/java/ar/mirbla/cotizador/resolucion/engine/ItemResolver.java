@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Motor de resolución de ítems. Traduce directamente la lógica de
@@ -30,7 +31,8 @@ public class ItemResolver {
     private final Map<String, BloqueDto> bloquesPorId;
     private final Map<String, FamiliaBombaDto> familiasPorId;
     /** Mapa plano de todas las opciones del árbol nuevo (P1.SQS, P3.M2.TS6, etc.). */
-    private final Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> opcionesSistemaPorId;
+    private final Map<String, OpcionSistemaDto> opcionesSistemaPorId;
+    private final List<OpcionSistemaDto> posiciones;
     private final PlaceholderEngine placeholderEngine;
     private final UnidadesConverter unidadesConverter;
 
@@ -46,7 +48,7 @@ public class ItemResolver {
             List<EjeDto> ejes,
             List<BloqueDto> bloques,
             List<FamiliaBombaDto> familias,
-            List<ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> opcionesSistema
+            List<OpcionSistemaDto> opcionesSistema
     ) {
         this.plantilla = plantilla;
         this.ejesPorId = ejes.stream().collect(Collectors.toMap(EjeDto::id, e -> e));
@@ -56,6 +58,7 @@ public class ItemResolver {
         this.bloquesPorId = bloques.stream().collect(Collectors.toMap(BloqueDto::id, b -> b));
         this.familiasPorId = familias.stream().collect(Collectors.toMap(FamiliaBombaDto::id, f -> f));
         this.opcionesSistemaPorId = flattenOpciones(opcionesSistema);
+        this.posiciones = opcionesSistema;
         this.placeholderEngine = new PlaceholderEngine();
         this.unidadesConverter = new UnidadesConverter();
     }
@@ -65,10 +68,10 @@ public class ItemResolver {
         this(plantilla, ejes, bloques, familias, List.of());
     }
 
-    private static Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> flattenOpciones(
-            List<ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> roots
+    private static Map<String, OpcionSistemaDto> flattenOpciones(
+            List<OpcionSistemaDto> roots
     ) {
-        Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> map = new HashMap<>();
+        Map<String, OpcionSistemaDto> map = new HashMap<>();
         for (var root : roots) {
             flattenNode(root, map);
         }
@@ -76,8 +79,8 @@ public class ItemResolver {
     }
 
     private static void flattenNode(
-            ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto node,
-            Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> map
+            OpcionSistemaDto node,
+            Map<String, OpcionSistemaDto> map
     ) {
         map.put(node.id(), node);
         if (node.hijos() != null) {
@@ -107,6 +110,8 @@ public class ItemResolver {
         Map<String, Object> ctx = armarContexto(opciones, input.bomba(), unidades,
                 input.camposAdicionales());
 
+        ctx.put("nomenclador", codigoNomenclador(opciones, input.bomba()));
+
         // 2. Resolver código de configuración (se agrega al contexto)
         String codigo = resolverFormula(plantilla.formulaCodigoConfig(), ctx);
         ctx.put("codigo", codigo);
@@ -117,10 +122,12 @@ public class ItemResolver {
                 ? resolverFormula(plantilla.formulaIntro(), ctx) : "";
 
         // 4. Resolver bloques
-        List<BloqueResueltoDto> bloquesResueltos = plantilla.bloques().stream()
-                .map(bloqueId -> bloquesPorId.get(bloqueId))
-                .filter(Objects::nonNull)
-                .map(bloque -> resolverBloque(bloque, opciones, ctx, input.bomba()))
+        List<BloqueResueltoDto> bloquesResueltos = Stream.concat(
+                        plantilla.bloques().stream()
+                                .map(bloquesPorId::get)
+                                .filter(Objects::nonNull)
+                                .map(bloque -> resolverBloque(bloque, opciones, ctx, input.bomba())),
+                        posiciones.stream().map(posicion -> bloqueDePosicion(posicion, opciones, ctx)))
                 .filter(Objects::nonNull)
                 .toList();
 
@@ -158,8 +165,8 @@ public class ItemResolver {
             String ejeId = entry.getKey();
             String valorId = entry.getValue();
             if (isNuevoFormato(valorId)) {
-                var opcion = opcionesSistemaPorId.get(valorId);
-                ctx.put(ejeId, opcion != null ? opcionToMap(opcion) : valorId);
+                List<OpcionSistemaDto> elegidas = seleccionadas(valorId);
+                ctx.put(ejeId, elegidas.size() == 1 ? opcionToMap(elegidas.get(0)) : valorId);
             } else {
                 String valorIdCompleto = valorId.contains(":") ? valorId : ejeId + ":" + valorId;
                 ValorEjeDto valor = valoresPorId.get(valorIdCompleto);
@@ -331,6 +338,57 @@ public class ItemResolver {
         );
     }
 
+    // ── nomenclador ──────────────────────────────────────────────────────────
+
+    private static final String CLAVE_MODELO_BOMBA = "modeloBomba";
+
+    /** Ids elegidos en una posición; las de selección múltiple llegan separados por coma. */
+    private List<OpcionSistemaDto> seleccionadas(String valor) {
+        if (valor == null || valor.isBlank()) return List.of();
+        return Arrays.stream(valor.split(","))
+                .map(String::trim)
+                .map(opcionesSistemaPorId::get)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    private OpcionSistemaDto codigoPadre(OpcionSistemaDto opcion) {
+        return opcion.nivel() == 3 ? opcionesSistemaPorId.get(opcion.padreId()) : opcion;
+    }
+
+    private String codigoDePosicion(OpcionSistemaDto opcion) {
+        return codigoPadre(opcion).codigo();
+    }
+
+    /**
+     * Código de nomenclador como lo arma el BT.0001: una posición por tramo, código y
+     * sub-código pegados ({@code SQS IQE1.2DC175 M2TS6 A FL100 ... VR BC}).
+     */
+    private String codigoNomenclador(Map<String, String> opciones, BombaSeleccionadaDto bomba) {
+        return posiciones.stream()
+                .map(posicion -> CLAVE_MODELO_BOMBA.equals(posicion.nombreClave())
+                        ? codigoBomba(bomba)
+                        : seleccionadas(opciones.get(posicion.nombreClave())).stream()
+                                .map(o -> o.nivel() == 3 ? codigoPadre(o).codigo() + o.codigo() : o.codigo())
+                                .collect(Collectors.joining(" ")))
+                .filter(tramo -> !tramo.isBlank())
+                .collect(Collectors.joining(" "));
+    }
+
+    /** Sección de la oferta con la descripción comercial de lo elegido en la posición. */
+    private BloqueResueltoDto bloqueDePosicion(
+            OpcionSistemaDto posicion, Map<String, String> opciones, Map<String, Object> ctx) {
+        List<String> parrafos = seleccionadas(opciones.get(posicion.nombreClave())).stream()
+                .flatMap(o -> o.nivel() == 3 ? Stream.of(codigoPadre(o), o) : Stream.of(o))
+                .map(OpcionSistemaDto::textoPdf)
+                .filter(texto -> texto != null && !texto.isBlank())
+                .map(texto -> placeholderEngine.resolverPermisivo(texto, ctx))
+                .toList();
+        if (parrafos.isEmpty()) return null;
+        return new BloqueResueltoDto("nom_" + posicion.id(), posicion.etiqueta().toUpperCase(), true,
+                parrafos, List.of(), false, false, false, null, true);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     /**
@@ -356,13 +414,13 @@ public class ItemResolver {
             String valorRequerido = entry.getValue();
             String valorActual = opciones.getOrDefault(ejeId, "");
             if (isNuevoFormato(valorActual)) {
-                // Nuevo formato: comparar por código del nodo
-                var opcion = opcionesSistemaPorId.get(valorActual);
-                if (opcion == null) return false;
                 String requeridoLocal = valorRequerido.contains(":")
                         ? valorRequerido.substring(valorRequerido.indexOf(':') + 1)
                         : valorRequerido;
-                if (!requeridoLocal.equals(opcion.codigo())) return false;
+                boolean coincide = seleccionadas(valorActual).stream()
+                        .map(this::codigoDePosicion)
+                        .anyMatch(requeridoLocal::equals);
+                if (!coincide) return false;
             } else {
                 // Legado: requiere formato completo "ejeId:localId"
                 if (!valorActual.contains(":")) return false;
@@ -492,8 +550,10 @@ public class ItemResolver {
         String v = opciones.get(ejeId);
         if (v == null) return def;
         if (isNuevoFormato(v)) {
-            var opcion = opcionesSistemaPorId.get(v);
-            return opcion != null && opcion.valorNumerico() != null ? opcion.valorNumerico() : def;
+            return seleccionadas(v).stream()
+                    .map(o -> codigoPadre(o).valorNumerico())
+                    .filter(Objects::nonNull)
+                    .findFirst().orElse(def);
         }
         String localId = v.contains(":") ? v.substring(v.indexOf(':') + 1) : v;
         try {
@@ -507,8 +567,7 @@ public class ItemResolver {
         String v = opciones.get(ejeId);
         if (v == null) return def;
         if (isNuevoFormato(v)) {
-            var opcion = opcionesSistemaPorId.get(v);
-            return opcion != null ? opcion.codigo() : def;
+            return seleccionadas(v).stream().map(this::codigoDePosicion).findFirst().orElse(def);
         }
         String idCompleto = v.contains(":") ? v : ejeId + ":" + v;
         ValorEjeDto valor = valoresPorId.get(idCompleto);
@@ -519,8 +578,7 @@ public class ItemResolver {
         String tanqueVal = opciones.get("tanque");
         if (tanqueVal == null) return 1000;
         if (isNuevoFormato(tanqueVal)) {
-            var opcion = opcionesSistemaPorId.get(tanqueVal);
-            return opcion != null && opcion.valorNumerico() != null ? opcion.valorNumerico() : 1000;
+            return getIntOpciones(opciones, "tanque", 1000);
         }
         String localId = tanqueVal.contains(":") ? tanqueVal.substring(tanqueVal.indexOf(':') + 1) : tanqueVal;
         return extraerLitrosDeTanque("tanque:" + localId);
@@ -531,7 +589,7 @@ public class ItemResolver {
         return valor != null && valor.matches("P\\d+\\..*");
     }
 
-    private Map<String, Object> opcionToMap(ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto o) {
+    private Map<String, Object> opcionToMap(OpcionSistemaDto o) {
         Map<String, Object> m = new HashMap<>();
         m.put("id", o.id());
         m.put("codigo", o.codigo());

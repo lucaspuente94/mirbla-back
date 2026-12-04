@@ -3,7 +3,8 @@ package ar.mirbla.cotizador.catalogo.service;
 import ar.mirbla.cotizador.catalogo.dto.*;
 import ar.mirbla.cotizador.catalogo.entity.*;
 import ar.mirbla.cotizador.catalogo.repository.*;
-import ar.mirbla.cotizador.catalogo.entity.OpcionSistema;
+import ar.mirbla.cotizador.nomenclador.entity.NomencladorPosicion;
+import ar.mirbla.cotizador.nomenclador.repository.NomencladorPosicionRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -36,7 +37,7 @@ public class CatalogoService {
     private final PlantillaEjeRepository plantillaEjeRepo;
     private final PlantillaBloqueRepository plantillaBloqueRepo;
     private final PlantillaNodoRepository plantillaNodoRepo;
-    private final OpcionSistemaRepository opcionSistemaRepo;
+    private final NomencladorPosicionRepository posicionRepo;
     private final ObjectMapper objectMapper;
 
     public CatalogoService(
@@ -51,7 +52,7 @@ public class CatalogoService {
             PlantillaEjeRepository plantillaEjeRepo,
             PlantillaBloqueRepository plantillaBloqueRepo,
             PlantillaNodoRepository plantillaNodoRepo,
-            OpcionSistemaRepository opcionSistemaRepo,
+            NomencladorPosicionRepository posicionRepo,
             ObjectMapper objectMapper
     ) {
         this.tipoItemRepo = tipoItemRepo;
@@ -65,7 +66,7 @@ public class CatalogoService {
         this.plantillaEjeRepo = plantillaEjeRepo;
         this.plantillaBloqueRepo = plantillaBloqueRepo;
         this.plantillaNodoRepo = plantillaNodoRepo;
-        this.opcionSistemaRepo = opcionSistemaRepo;
+        this.posicionRepo = posicionRepo;
         this.objectMapper = objectMapper;
     }
 
@@ -84,6 +85,10 @@ public class CatalogoService {
         var plantillaEjes = plantillaEjeRepo.findAll();
         var plantillaBloques = plantillaBloqueRepo.findAll();
         var plantillaNodos = plantillaNodoRepo.findAll();
+        List<String> clavesNomenclador = posicionRepo.findAllByOrderByOrden().stream()
+                .filter(NomencladorPosicion::isActivo)
+                .map(NomencladorPosicion::getNombreClave)
+                .toList();
 
         // 2. Indexar por clave
         Map<String, List<TablaDesempeno>> tablasByNodo = tablas.stream()
@@ -110,7 +115,10 @@ public class CatalogoService {
                     .stream()
                     .sorted(Comparator.comparingInt(pe -> (int) pe.getOrden()))
                     .map(PlantillaEje::getEjeId)
-                    .toList();
+                    .collect(Collectors.toCollection(ArrayList::new));
+            if (p.isUsaNomenclador()) {
+                ejesOrdenados.addAll(clavesNomenclador);
+            }
 
             List<String> bloquesOrdenados = bloquesByPlantilla
                     .getOrDefault(p.getId(), List.of())
@@ -278,39 +286,6 @@ public class CatalogoService {
                     buildCabezalesMap(tablasRaiz)
             );
         }).toList();
-    }
-
-    /**
-     * Retorna el árbol completo de opciones del nomenclador (16 posiciones × código × sub-código).
-     * Solo incluye nodos raíz (nivel=1) con sus hijos anidados.
-     */
-    @Transactional(readOnly = true)
-    public List<OpcionSistemaDto> getOpcionesSistema() {
-        var todas = opcionSistemaRepo.findByActivoTrueOrderByPosicionAscNivelAscOrdenAsc();
-        Map<String, List<OpcionSistema>> hijosByPadre = todas.stream()
-                .filter(o -> o.getPadreId() != null)
-                .collect(Collectors.groupingBy(OpcionSistema::getPadreId));
-
-        return todas.stream()
-                .filter(o -> o.getNivel() == 1)
-                .map(o -> toOpcionDto(o, hijosByPadre))
-                .toList();
-    }
-
-    private OpcionSistemaDto toOpcionDto(
-            OpcionSistema o,
-            Map<String, List<OpcionSistema>> hijosByPadre
-    ) {
-        List<OpcionSistemaDto> hijos = hijosByPadre.getOrDefault(o.getId(), List.of())
-                .stream()
-                .sorted(Comparator.comparingInt(h -> (int) h.getOrden()))
-                .map(h -> toOpcionDto(h, hijosByPadre))
-                .toList();
-        return new OpcionSistemaDto(
-                o.getId(), o.getPadreId(), o.getPosicion(), o.getNivel(),
-                o.getNombreClave(), o.getCodigo(), o.getEtiqueta(),
-                o.getTextoPdf(), o.getValorNumerico(), o.getOrden(), hijos
-        );
     }
 
     // ── Construcción del árbol de nodos genérico ────────────────────────────

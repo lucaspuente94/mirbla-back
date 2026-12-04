@@ -317,26 +317,4 @@ public class AdminCatalogoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ── Opciones del nomenclador ──────────────────────────────────────────────
-
-    @PatchMapping("/opciones-sistema/{id}")
-    public ResponseEntity<Void> patchOpcionSistema(
-            @PathVariable String id,
-            @RequestBody Map<String, Object> cambios) {
-        service.patchOpcionSistema(id, cambios);
-        return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/opciones-sistema")
-    public ResponseEntity<Void> crearOpcionSistema(
-            @RequestBody ar.mirbla.cotizador.catalogo.entity.OpcionSistema opcion) {
-        service.crearOpcionSistema(opcion);
-        return ResponseEntity.status(HttpStatus.CREATED).build();
-    }
-
-    @DeleteMapping("/opciones-sistema/{id}")
-    public ResponseEntity<Void> eliminarOpcionSistema(@PathVariable String id) {
-        service.eliminarOpcionSistema(id);
-        return ResponseEntity.noContent().build();
-    }
 }

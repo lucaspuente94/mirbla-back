@@ -1,0 +1,282 @@
+package ar.mirbla.cotizador.nomenclador.service;
+
+import ar.mirbla.cotizador.catalogo.repository.BloqueRepository;
+import ar.mirbla.cotizador.cotizacion.dto.PageDto;
+import ar.mirbla.cotizador.nomenclador.dto.CodigoRequestDto;
+import ar.mirbla.cotizador.nomenclador.dto.HistorialDto;
+import ar.mirbla.cotizador.nomenclador.dto.ListaSubRequestDto;
+import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.CodigoDto;
+import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.ListaSubDto;
+import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.SubcodigoDto;
+import ar.mirbla.cotizador.nomenclador.dto.PosicionRequestDto;
+import ar.mirbla.cotizador.nomenclador.dto.ReglaDto;
+import ar.mirbla.cotizador.nomenclador.dto.ReglaRequestDto;
+import ar.mirbla.cotizador.nomenclador.entity.NomencladorCodigo;
+import ar.mirbla.cotizador.nomenclador.entity.NomencladorHistorial;
+import ar.mirbla.cotizador.nomenclador.entity.NomencladorListaSub;
+import ar.mirbla.cotizador.nomenclador.entity.NomencladorPosicion;
+import ar.mirbla.cotizador.nomenclador.entity.NomencladorRegla;
+import ar.mirbla.cotizador.nomenclador.entity.NomencladorSubcodigo;
+import ar.mirbla.cotizador.nomenclador.repository.NomencladorCodigoRepository;
+import ar.mirbla.cotizador.nomenclador.repository.NomencladorHistorialRepository;
+import ar.mirbla.cotizador.nomenclador.repository.NomencladorListaSubRepository;
+import ar.mirbla.cotizador.nomenclador.repository.NomencladorPosicionRepository;
+import ar.mirbla.cotizador.nomenclador.repository.NomencladorReglaRepository;
+import ar.mirbla.cotizador.nomenclador.repository.NomencladorSubcodigoRepository;
+import ar.mirbla.cotizador.shared.exception.ConflictException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.function.BiConsumer;
+
+/** Altas y ediciones del nomenclador. Cada cambio queda en {@code nomenclador_historial}. */
+@Service
+@Transactional
+public class NomencladorAdminService {
+
+    private static final String BLOQUE_PREFIJO = "nom_";
+
+    private final NomencladorPosicionRepository posicionRepo;
+    private final NomencladorCodigoRepository codigoRepo;
+    private final NomencladorListaSubRepository listaRepo;
+    private final NomencladorSubcodigoRepository subcodigoRepo;
+    private final NomencladorReglaRepository reglaRepo;
+    private final NomencladorHistorialRepository historialRepo;
+    private final BloqueRepository bloqueRepo;
+    private final ObjectMapper objectMapper;
+
+    public NomencladorAdminService(
+            NomencladorPosicionRepository posicionRepo,
+            NomencladorCodigoRepository codigoRepo,
+            NomencladorListaSubRepository listaRepo,
+            NomencladorSubcodigoRepository subcodigoRepo,
+            NomencladorReglaRepository reglaRepo,
+            NomencladorHistorialRepository historialRepo,
+            BloqueRepository bloqueRepo,
+            ObjectMapper objectMapper
+    ) {
+        this.posicionRepo = posicionRepo;
+        this.codigoRepo = codigoRepo;
+        this.listaRepo = listaRepo;
+        this.subcodigoRepo = subcodigoRepo;
+        this.reglaRepo = reglaRepo;
+        this.historialRepo = historialRepo;
+        this.bloqueRepo = bloqueRepo;
+        this.objectMapper = objectMapper;
+    }
+
+    public void actualizarPosicion(String id, PosicionRequestDto dto, String usuario) {
+        NomencladorPosicion posicion = posicion(id);
+        String antes = json(posicion);
+        posicion.setEtiqueta(dto.etiqueta().trim());
+        posicion.setSeleccion(dto.seleccion());
+        posicion.setActivo(dto.activo());
+        posicionRepo.save(posicion);
+        // El PDF toma el título de la sección del bloque asociado a la posición.
+        bloqueRepo.findById(BLOQUE_PREFIJO + id).ifPresent(b -> b.setTitulo(posicion.getEtiqueta()));
+        registrar("posicion", id, "edicion", antes, json(posicion), usuario);
+    }
+
+    public CodigoDto crearCodigo(String posicionId, CodigoRequestDto dto, String usuario) {
+        posicion(posicionId);
+        String codigo = codigoRequerido(dto);
+        String id = NomencladorConsultaService.idHijo(posicionId, codigo);
+        if (codigoRepo.existsById(id)) {
+            throw new ConflictException("Ya existe el código " + codigo + " en la posición " + posicionId);
+        }
+        NomencladorCodigo nuevo = new NomencladorCodigo();
+        nuevo.setId(id);
+        nuevo.setPosicionId(posicionId);
+        nuevo.setCodigo(codigo);
+        nuevo.setOrden((short) codigoRepo.findByPosicionIdOrderByOrden(posicionId).size());
+        aplicar(nuevo, dto);
+        codigoRepo.save(nuevo);
+        registrar("codigo", id, "alta", null, json(nuevo), usuario);
+        return NomencladorConsultaService.toCodigoDto(nuevo);
+    }
+
+    public CodigoDto actualizarCodigo(String id, CodigoRequestDto dto, String usuario) {
+        NomencladorCodigo codigo = codigoRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Código no encontrado: " + id));
+        String antes = json(codigo);
+        aplicar(codigo, dto);
+        codigoRepo.save(codigo);
+        registrar("codigo", id, "edicion", antes, json(codigo), usuario);
+        return NomencladorConsultaService.toCodigoDto(codigo);
+    }
+
+    public void reordenarCodigos(String posicionId, List<String> idsEnOrden, String usuario) {
+        List<NomencladorCodigo> codigos = codigoRepo.findByPosicionIdOrderByOrden(posicionId);
+        reordenar(codigos, idsEnOrden, NomencladorCodigo::getId, NomencladorCodigo::setOrden);
+        codigoRepo.saveAll(codigos);
+        registrar("posicion", posicionId, "reorden", null, json(idsEnOrden), usuario);
+    }
+
+    public ListaSubDto crearLista(ListaSubRequestDto dto, String usuario) {
+        String nombre = dto.nombre().trim();
+        if (listaRepo.existsByNombreIgnoreCase(nombre)) {
+            throw new ConflictException("Ya existe una lista de sub-códigos llamada " + nombre);
+        }
+        NomencladorListaSub lista = new NomencladorListaSub();
+        lista.setNombre(nombre);
+        listaRepo.save(lista);
+        registrar("lista", String.valueOf(lista.getId()), "alta", null, json(lista), usuario);
+        return new ListaSubDto(lista.getId(), lista.getNombre(), List.of());
+    }
+
+    public void renombrarLista(Integer id, ListaSubRequestDto dto, String usuario) {
+        NomencladorListaSub lista = lista(id);
+        String antes = json(lista);
+        lista.setNombre(dto.nombre().trim());
+        listaRepo.save(lista);
+        registrar("lista", String.valueOf(id), "edicion", antes, json(lista), usuario);
+    }
+
+    public SubcodigoDto crearSubcodigo(Integer listaId, CodigoRequestDto dto, String usuario) {
+        lista(listaId);
+        String codigo = codigoRequerido(dto);
+        if (subcodigoRepo.existsByListaIdAndCodigoIgnoreCase(listaId, codigo)) {
+            throw new ConflictException("Ya existe el sub-código " + codigo + " en la lista");
+        }
+        NomencladorSubcodigo nuevo = new NomencladorSubcodigo();
+        nuevo.setListaId(listaId);
+        nuevo.setCodigo(codigo);
+        nuevo.setOrden((short) subcodigoRepo.findByListaIdOrderByOrden(listaId).size());
+        aplicar(nuevo, dto);
+        subcodigoRepo.save(nuevo);
+        registrar("subcodigo", String.valueOf(nuevo.getId()), "alta", null, json(nuevo), usuario);
+        return NomencladorConsultaService.toSubcodigoDto(nuevo);
+    }
+
+    public SubcodigoDto actualizarSubcodigo(Integer id, CodigoRequestDto dto, String usuario) {
+        NomencladorSubcodigo subcodigo = subcodigoRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Sub-código no encontrado: " + id));
+        String antes = json(subcodigo);
+        aplicar(subcodigo, dto);
+        subcodigoRepo.save(subcodigo);
+        registrar("subcodigo", String.valueOf(id), "edicion", antes, json(subcodigo), usuario);
+        return NomencladorConsultaService.toSubcodigoDto(subcodigo);
+    }
+
+    public void reordenarSubcodigos(Integer listaId, List<Integer> idsEnOrden, String usuario) {
+        List<NomencladorSubcodigo> subcodigos = subcodigoRepo.findByListaIdOrderByOrden(listaId);
+        reordenar(subcodigos, idsEnOrden, NomencladorSubcodigo::getId, NomencladorSubcodigo::setOrden);
+        subcodigoRepo.saveAll(subcodigos);
+        registrar("lista", String.valueOf(listaId), "reorden", null, json(idsEnOrden), usuario);
+    }
+
+    public ReglaDto crearRegla(ReglaRequestDto dto, String usuario) {
+        NomencladorRegla regla = new NomencladorRegla();
+        aplicar(regla, dto);
+        reglaRepo.save(regla);
+        registrar("regla", String.valueOf(regla.getId()), "alta", null, json(regla), usuario);
+        return toReglaDto(regla);
+    }
+
+    public ReglaDto actualizarRegla(Integer id, ReglaRequestDto dto, String usuario) {
+        NomencladorRegla regla = regla(id);
+        String antes = json(regla);
+        aplicar(regla, dto);
+        reglaRepo.save(regla);
+        registrar("regla", String.valueOf(id), "edicion", antes, json(regla), usuario);
+        return toReglaDto(regla);
+    }
+
+    public void eliminarRegla(Integer id, String usuario) {
+        NomencladorRegla regla = regla(id);
+        reglaRepo.delete(regla);
+        registrar("regla", String.valueOf(id), "baja", json(regla), null, usuario);
+    }
+
+    @Transactional(readOnly = true)
+    public PageDto<HistorialDto> historial(Pageable pageable) {
+        Page<HistorialDto> pagina = historialRepo.findAllByOrderByFechaDesc(pageable)
+                .map(h -> new HistorialDto(h.getId(), h.getEntidad(), h.getEntidadId(), h.getAccion(),
+                        h.getAntes(), h.getDespues(), h.getUsuario(), h.getFecha()));
+        return new PageDto<>(pagina.getContent(), pagina.getTotalElements(), pagina.getTotalPages(),
+                pagina.getNumber(), pagina.getSize());
+    }
+
+    private void aplicar(NomencladorCodigo codigo, CodigoRequestDto dto) {
+        if (dto.listaSubId() != null) {
+            lista(dto.listaSubId());
+        }
+        codigo.setDescripcionCorta(dto.descripcionCorta().trim());
+        codigo.setDescripcionComercial(dto.descripcionComercial());
+        codigo.setValorNumerico(dto.valorNumerico());
+        codigo.setListaSubId(dto.listaSubId());
+        codigo.setActivo(dto.activo());
+    }
+
+    private void aplicar(NomencladorSubcodigo subcodigo, CodigoRequestDto dto) {
+        subcodigo.setDescripcionCorta(dto.descripcionCorta().trim());
+        subcodigo.setDescripcionComercial(dto.descripcionComercial());
+        subcodigo.setValorNumerico(dto.valorNumerico());
+        subcodigo.setActivo(dto.activo());
+    }
+
+    private void aplicar(NomencladorRegla regla, ReglaRequestDto dto) {
+        posicion(dto.posicionId());
+        posicion(dto.objetivo().split("\\.", 2)[0]);
+        regla.setObjetivo(dto.objetivo().trim());
+        regla.setTipo(dto.tipo());
+        regla.setPosicionId(dto.posicionId());
+        regla.setCodigos(dto.codigos());
+        regla.setNota(dto.nota());
+    }
+
+    private <T, K> void reordenar(List<T> filas, List<K> idsEnOrden,
+                                  java.util.function.Function<T, K> id, BiConsumer<T, Short> setOrden) {
+        if (idsEnOrden.size() != filas.size() || !filas.stream().map(id).allMatch(idsEnOrden::contains)) {
+            throw new IllegalArgumentException("El orden enviado no coincide con las filas existentes");
+        }
+        filas.forEach(fila -> setOrden.accept(fila, (short) idsEnOrden.indexOf(id.apply(fila))));
+    }
+
+    private String codigoRequerido(CodigoRequestDto dto) {
+        if (dto.codigo() == null || dto.codigo().isBlank()) {
+            throw new IllegalArgumentException("codigo: es obligatorio");
+        }
+        return dto.codigo().trim().toUpperCase();
+    }
+
+    private NomencladorPosicion posicion(String id) {
+        return posicionRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Posición no encontrada: " + id));
+    }
+
+    private NomencladorListaSub lista(Integer id) {
+        return listaRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Lista de sub-códigos no encontrada: " + id));
+    }
+
+    private NomencladorRegla regla(Integer id) {
+        return reglaRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Regla no encontrada: " + id));
+    }
+
+    private ReglaDto toReglaDto(NomencladorRegla r) {
+        return new ReglaDto(r.getId(), r.getObjetivo(), r.getTipo(), r.getPosicionId(), r.getCodigos(), r.getNota());
+    }
+
+    private void registrar(String entidad, String entidadId, String accion,
+                           String antes, String despues, String usuario) {
+        NomencladorHistorial h = new NomencladorHistorial();
+        h.setEntidad(entidad);
+        h.setEntidadId(entidadId);
+        h.setAccion(accion);
+        h.setAntes(antes);
+        h.setDespues(despues);
+        h.setUsuario(usuario);
+        historialRepo.save(h);
+    }
+
+    private String json(Object valor) {
+        return objectMapper.valueToTree(valor).toString();
+    }
+}

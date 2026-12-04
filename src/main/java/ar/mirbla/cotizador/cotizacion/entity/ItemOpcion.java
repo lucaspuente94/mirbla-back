@@ -25,6 +25,6 @@ public class ItemOpcion {
     @Column(name = "eje_id", nullable = false, length = 50)
     private String ejeId;
 
-    @Column(name = "valor_eje_id", nullable = false, length = 100)
+    @Column(name = "valor_eje_id", nullable = false, length = 400)
     private String valorEjeId;
 }

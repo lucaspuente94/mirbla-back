@@ -2,6 +2,7 @@ package ar.mirbla.cotizador.resolucion.service;
 
 import ar.mirbla.cotizador.catalogo.dto.*;
 import ar.mirbla.cotizador.catalogo.service.CatalogoService;
+import ar.mirbla.cotizador.nomenclador.service.NomencladorConsultaService;
 import ar.mirbla.cotizador.resolucion.dto.*;
 import ar.mirbla.cotizador.resolucion.engine.ItemResolver;
 import ar.mirbla.cotizador.resolucion.engine.SugerenciaBomba;
@@ -21,9 +22,11 @@ public class ResolucionService {
     private static final Logger log = LoggerFactory.getLogger(ResolucionService.class);
 
     private final CatalogoService catalogoService;
+    private final NomencladorConsultaService nomencladorService;
 
-    public ResolucionService(CatalogoService catalogoService) {
+    public ResolucionService(CatalogoService catalogoService, NomencladorConsultaService nomencladorService) {
         this.catalogoService = catalogoService;
+        this.nomencladorService = nomencladorService;
     }
 
     /**
@@ -70,7 +73,7 @@ public class ResolucionService {
         List<EjeDto> ejes = catalogoService.getEjes();
         List<BloqueDto> bloques = catalogoService.getBloques();
         List<FamiliaBombaDto> familias = catalogoService.getFamilias();
-        List<ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> opcionesSistema = catalogoService.getOpcionesSistema();
+        List<OpcionSistemaDto> opcionesSistema = nomencladorService.arbolActivo();
 
         log.debug("Resolviendo ítem plantilla={} etiqueta={}", input.plantillaId(), etiqueta);
 

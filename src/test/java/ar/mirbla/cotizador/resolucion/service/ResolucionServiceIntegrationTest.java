@@ -25,13 +25,13 @@ class ResolucionServiceIntegrationTest extends TestcontainersBase {
         ItemResolverInputDto input = new ItemResolverInputDto(
                 "SQ",
                 Map.of(
-                        "cantidadBombas", "1",
+                        "cantidadBombas", "P1.SQS",
                         "materialLinea", "AISI316",
                         "clasePresion", "1000",
                         "area", "EXD",
-                        "tanque", "TQ1000",
+                        "tanque", "P8.TQ1000",
                         "tablero", "ONOFF",
-                        "caudalimetro", "MICROMOTION"
+                        "caudalimetro", "P13.MCM"
                 ),
                 new BombaSeleccionadaDto("FA", "FA 6", 115, "S6"),
                 UnidadesDto.defaults(),
@@ -58,13 +58,13 @@ class ResolucionServiceIntegrationTest extends TestcontainersBase {
         ItemResolverInputDto input = new ItemResolverInputDto(
                 "SQ",
                 Map.of(
-                        "cantidadBombas", "2",
+                        "cantidadBombas", "P1.SQD",
                         "materialLinea", "AISI316",
                         "clasePresion", "1000",
                         "area", "EXD",
-                        "tanque", "TQ1000",
+                        "tanque", "P8.TQ1000",
                         "tablero", "ONOFF",
-                        "caudalimetro", "MICROMOTION"
+                        "caudalimetro", "P13.MCM"
                 ),
                 new BombaSeleccionadaDto("FA", "FA 12", 115, "S6"),
                 UnidadesDto.defaults(),
@@ -100,13 +100,13 @@ class ResolucionServiceIntegrationTest extends TestcontainersBase {
         ItemResolverInputDto input = new ItemResolverInputDto(
                 "SQ",
                 Map.of(
-                        "cantidadBombas", "1",
+                        "cantidadBombas", "P1.SQS",
                         "materialLinea", "AISI316",
                         "clasePresion", "1000",
                         "area", "STD",
-                        "tanque", "TQ1000",
+                        "tanque", "P8.TQ1000",
                         "tablero", "ONOFF",
-                        "caudalimetro", "MICROMOTION"
+                        "caudalimetro", "P13.MCM"
                 ),
                 new BombaSeleccionadaDto("FA", "FA 6", 115, "S6"),
                 new UnidadesDto("psi", "lh"),

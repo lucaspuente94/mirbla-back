@@ -2,6 +2,8 @@ package ar.mirbla.cotizador.catalogo.controller;
 
 import ar.mirbla.cotizador.catalogo.dto.*;
 import ar.mirbla.cotizador.catalogo.service.CatalogoService;
+import ar.mirbla.cotizador.nomenclador.dto.ReglaDto;
+import ar.mirbla.cotizador.nomenclador.service.NomencladorConsultaService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,9 +18,11 @@ import java.util.List;
 public class CatalogoController {
 
     private final CatalogoService catalogoService;
+    private final NomencladorConsultaService nomencladorService;
 
-    public CatalogoController(CatalogoService catalogoService) {
+    public CatalogoController(CatalogoService catalogoService, NomencladorConsultaService nomencladorService) {
         this.catalogoService = catalogoService;
+        this.nomencladorService = nomencladorService;
     }
 
     /**
@@ -71,12 +75,13 @@ public class CatalogoController {
         return catalogoService.getNodos();
     }
 
-    /**
-     * Árbol de opciones del nomenclador (16 posiciones × código × sub-código).
-     * Reemplaza /ejes para el nuevo modelo de catálogo.
-     */
     @GetMapping("/opciones-sistema")
     public List<OpcionSistemaDto> getOpcionesSistema() {
-        return catalogoService.getOpcionesSistema();
+        return nomencladorService.arbolActivo();
+    }
+
+    @GetMapping("/nomenclador/reglas")
+    public List<ReglaDto> getReglasNomenclador() {
+        return nomencladorService.reglas();
     }
 }

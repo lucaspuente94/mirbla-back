@@ -55,6 +55,10 @@ public class PlantillaSistema {
     @Column(name = "soporta_equipos", nullable = false)
     private boolean soportaEquipos = false;
 
+    /** true: el ítem se configura con las posiciones del nomenclador de sistemas. */
+    @Column(name = "usa_nomenclador", nullable = false)
+    private boolean usaNomenclador = false;
+
     @Column(nullable = false)
     private boolean activo = true;
 }

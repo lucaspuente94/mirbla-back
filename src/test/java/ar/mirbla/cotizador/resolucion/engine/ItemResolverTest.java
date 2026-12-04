@@ -27,43 +27,43 @@ class ItemResolverTest {
     void setUp() {
         // ── Valores de eje ──────────────────────────────────────────────
         ValorEjeDto cb1 = new ValorEjeDto("cantidadBombas:1", "cantidadBombas",
-                "1 activa", "SQS", "Sistema simple", false, null, 0);
+                "1 activa", "SQS", "Sistema simple", false, null, Map.of(), 0);
         ValorEjeDto cb2 = new ValorEjeDto("cantidadBombas:2", "cantidadBombas",
-                "1+1 stand-by", "SQD", "Sistema dual", false, null, 1);
+                "1+1 stand-by", "SQD", "Sistema dual", false, null, Map.of(), 1);
         EjeDto ejeCantidad = new EjeDto("cantidadBombas", "Bombas", null,
                 true, 1, "cantidadBombas:1", List.of(cb1, cb2));
 
         ValorEjeDto ml1 = new ValorEjeDto("materialLinea:AISI316", "materialLinea",
-                "AISI 316", "S6", "acero inoxidable AISI 316", false, null, 0);
+                "AISI 316", "S6", "acero inoxidable AISI 316", false, null, Map.of(), 0);
         ValorEjeDto ml2 = new ValorEjeDto("materialLinea:PP", "materialLinea",
-                "Polipropileno", "PV", "polipropileno", false, null, 1);
+                "Polipropileno", "PV", "polipropileno", false, null, Map.of(), 1);
         EjeDto ejeMaterial = new EjeDto("materialLinea", "Material", null,
                 true, 3, "materialLinea:AISI316", List.of(ml1, ml2));
 
         ValorEjeDto cp1 = new ValorEjeDto("clasePresion:1000", "clasePresion",
-                "Baja < 1.000 PSI", "BP", "BAJA PRESIÓN < 1.000 PSI", false, null, 0);
+                "Baja < 1.000 PSI", "BP", "BAJA PRESIÓN < 1.000 PSI", false, null, Map.of(), 0);
         EjeDto ejeClasePresion = new EjeDto("clasePresion", "Clase Presión", null,
                 true, null, "clasePresion:1000", List.of(cp1));
 
         ValorEjeDto ar1 = new ValorEjeDto("area:EXD", "area",
-                "Exd (ATEX/IECEx)", "EX", "Área clasificada zona 2", false, null, 0);
+                "Exd (ATEX/IECEx)", "EX", "Área clasificada zona 2", false, null, Map.of(), 0);
         ValorEjeDto ar2 = new ValorEjeDto("area:STD", "area",
-                "Estándar IP55", "ST", "Área no clasificada", false, null, 1);
+                "Estándar IP55", "ST", "Área no clasificada", false, null, Map.of(), 1);
         EjeDto ejeArea = new EjeDto("area", "Área", null,
                 true, null, "area:EXD", List.of(ar1, ar2));
 
         ValorEjeDto tq1 = new ValorEjeDto("tanque:TQ1000", "tanque",
-                "TQ1000 1.000 L", "TQ1000", "Tanque 1000L", false, null, 0);
+                "TQ1000 1.000 L", "TQ1000", "Tanque 1000L", false, null, Map.of(), 0);
         EjeDto ejeTanque = new EjeDto("tanque", "Tanque", null,
                 true, 8, "tanque:TQ1000", List.of(tq1));
 
         ValorEjeDto tb1 = new ValorEjeDto("tablero:ONOFF", "tablero",
-                "Marcha-parada", "M1", null, false, null, 0);
+                "Marcha-parada", "M1", null, false, null, Map.of(), 0);
         EjeDto ejeTablero = new EjeDto("tablero", "Tablero", null,
                 true, null, "tablero:ONOFF", List.of(tb1));
 
         ValorEjeDto cau1 = new ValorEjeDto("caudalimetro:MICROMOTION", "caudalimetro",
-                "Micromotion Elite CMF", "CM", null, false, null, 0);
+                "Micromotion Elite CMF", "CM", null, false, null, Map.of(), 0);
         EjeDto ejeCaudalimetro = new EjeDto("caudalimetro", "Caudalímetro", null,
                 false, null, "caudalimetro:MICROMOTION", List.of(cau1));
 

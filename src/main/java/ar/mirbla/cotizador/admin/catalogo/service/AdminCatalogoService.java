@@ -52,7 +52,6 @@ public class AdminCatalogoService {
     private final PlantillaNodoRepository plantillaNodoRepo;
     private final PlantillaEjeRepository plantillaEjeRepo;
     private final PlantillaBloqueRepository plantillaBloqueRepo;
-    private final ar.mirbla.cotizador.catalogo.repository.OpcionSistemaRepository opcionSistemaRepo;
     private final ObjectMapper objectMapper;
 
     public AdminCatalogoService(
@@ -67,7 +66,6 @@ public class AdminCatalogoService {
             PlantillaNodoRepository plantillaNodoRepo,
             PlantillaEjeRepository plantillaEjeRepo,
             PlantillaBloqueRepository plantillaBloqueRepo,
-            ar.mirbla.cotizador.catalogo.repository.OpcionSistemaRepository opcionSistemaRepo,
             ObjectMapper objectMapper
     ) {
         this.tipoItemRepo = tipoItemRepo;
@@ -79,7 +77,6 @@ public class AdminCatalogoService {
         this.varianteRepo = varianteRepo;
         this.plantillaRepo = plantillaRepo;
         this.plantillaNodoRepo = plantillaNodoRepo;
-        this.opcionSistemaRepo = opcionSistemaRepo;
         this.plantillaEjeRepo = plantillaEjeRepo;
         this.plantillaBloqueRepo = plantillaBloqueRepo;
         this.objectMapper = objectMapper;
@@ -619,36 +616,6 @@ public class AdminCatalogoService {
         }
     }
 
-
-
-    // ── OpcionSistema ─────────────────────────────────────────────────────────
-
-    @Transactional
-    public void patchOpcionSistema(String id, java.util.Map<String, Object> cambios) {
-        var opcion = opcionSistemaRepo.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Opcion no encontrada: " + id));
-        if (cambios.containsKey("etiqueta")) opcion.setEtiqueta(String.valueOf(cambios.get("etiqueta")));
-        if (cambios.containsKey("textoPdf")) opcion.setTextoPdf(cambios.get("textoPdf") == null ? null : String.valueOf(cambios.get("textoPdf")));
-        if (cambios.containsKey("valorNumerico")) {
-            Object v = cambios.get("valorNumerico");
-            opcion.setValorNumerico(v == null ? null : Integer.valueOf(v.toString()));
-        }
-        if (cambios.containsKey("activo")) opcion.setActivo(Boolean.TRUE.equals(cambios.get("activo")));
-        opcionSistemaRepo.save(opcion);
-    }
-
-    @Transactional
-    public void crearOpcionSistema(ar.mirbla.cotizador.catalogo.entity.OpcionSistema opcion) {
-        opcionSistemaRepo.save(opcion);
-    }
-
-    @Transactional
-    public void eliminarOpcionSistema(String id) {
-        var opcion = opcionSistemaRepo.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Opcion no encontrada: " + id));
-        opcion.setActivo(false);
-        opcionSistemaRepo.save(opcion);
-    }
 
     private void aplicarDatosEje(Eje e, EjeRequestDto dto) {
         e.setId(dto.id());

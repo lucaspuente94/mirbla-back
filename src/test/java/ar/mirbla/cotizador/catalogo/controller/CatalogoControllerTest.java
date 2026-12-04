@@ -128,8 +128,8 @@ class CatalogoControllerTest extends TestcontainersBase {
     }
 
     @Test
-    @DisplayName("GET /catalogo/ejes retorna 15+ ejes activos")
-    void ejes_retorna15MasEjes() {
+    @DisplayName("GET /catalogo/ejes no trae los ejes que reemplazó el nomenclador")
+    void ejes_sinLosReemplazadosPorElNomenclador() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(jwtToken);
         HttpEntity<Void> request = new HttpEntity<>(headers);
@@ -138,8 +138,9 @@ class CatalogoControllerTest extends TestcontainersBase {
                 "/api/v1/catalogo/ejes", HttpMethod.GET, request, JsonNode.class);
 
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        // V3 seed tiene 8 ejes de la demo + 11 del Excel = 19 ejes
-        assertThat(resp.getBody().size()).isGreaterThanOrEqualTo(15);
+        assertThat(resp.getBody()).extracting(eje -> eje.get("id").asText())
+                .contains("materialLinea", "clasePresion", "area", "tablero")
+                .doesNotContain("cantidadBombas", "tanque", "modoControl");
     }
 
     @Test
@@ -153,10 +154,9 @@ class CatalogoControllerTest extends TestcontainersBase {
                 "/api/v1/catalogo/ejes", HttpMethod.GET, request, JsonNode.class);
 
         JsonNode ejes = resp.getBody();
-        // Buscar eje cantidadBombas
         boolean encontro = false;
         for (JsonNode eje : ejes) {
-            if ("cantidadBombas".equals(eje.get("id").asText())) {
+            if ("clasePresion".equals(eje.get("id").asText())) {
                 assertThat(eje.get("valores").size()).isGreaterThanOrEqualTo(2);
                 encontro = true;
             }
