@@ -23,6 +23,8 @@ import java.util.stream.Collectors;
 @Service
 public class CatalogoService {
 
+    private static final String BLOQUE_DE_NOMENCLADOR = "nomenclador";
+
     private static final Logger log = LoggerFactory.getLogger(CatalogoService.class);
 
     private final TipoItemRepository tipoItemRepo;
@@ -210,7 +212,10 @@ public class CatalogoService {
      */
     @Transactional(readOnly = true)
     public List<BloqueDto> getBloques() {
-        var bloques = bloqueRepo.findByActivoTrue();
+        // Los bloques de las posiciones del nomenclador solo llevan el título al PDF; se mantienen desde Sistemas.
+        var bloques = bloqueRepo.findByActivoTrue().stream()
+                .filter(b -> !BLOQUE_DE_NOMENCLADOR.equals(b.getEspecial()))
+                .toList();
         var todasLasVariantes = varianteRepo.findAll();
         Map<String, List<VarianteBloque>> variantesByBloque = todasLasVariantes.stream()
                 .collect(Collectors.groupingBy(VarianteBloque::getBloqueId));

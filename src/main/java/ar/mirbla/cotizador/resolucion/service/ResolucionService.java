@@ -3,6 +3,7 @@ package ar.mirbla.cotizador.resolucion.service;
 import ar.mirbla.cotizador.catalogo.dto.*;
 import ar.mirbla.cotizador.catalogo.service.CatalogoService;
 import ar.mirbla.cotizador.nomenclador.service.NomencladorPublicacionService;
+import ar.mirbla.cotizador.nomenclador.service.SeleccionNomenclador;
 import ar.mirbla.cotizador.resolucion.dto.*;
 import ar.mirbla.cotizador.resolucion.engine.ItemResolver;
 import ar.mirbla.cotizador.resolucion.engine.SugerenciaBomba;
@@ -11,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Wrapper Spring para el motor de resolución de ítems.
@@ -55,6 +57,12 @@ public class ResolucionService {
                 .orElse(null);
     }
 
+    /** Lo elegido que las reglas publicadas del nomenclador no permiten combinar; vacío si la selección es válida. */
+    public List<String> reglasIncumplidas(Map<String, String> opciones) {
+        return new SeleccionNomenclador(nomencladorService.arbol(), nomencladorService.reglas())
+                .reglasIncumplidas(opciones);
+    }
+
     /**
      * Resuelve un ítem con las opciones, bomba y unidades indicadas.
      *
@@ -77,7 +85,8 @@ public class ResolucionService {
 
         log.debug("Resolviendo ítem plantilla={} etiqueta={}", input.plantillaId(), etiqueta);
 
-        ItemResolver resolver = new ItemResolver(plantilla, ejes, bloques, familias, opcionesSistema);
+        ItemResolver resolver = new ItemResolver(plantilla, ejes, bloques, familias, opcionesSistema,
+                nomencladorService.reglas());
         return resolver.resolver(input, etiqueta != null ? etiqueta : "");
     }
 }

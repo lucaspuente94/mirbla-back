@@ -29,6 +29,9 @@ public class BloqueResuelto {
     @Column(name = "bloque_id", nullable = false, length = 50)
     private String bloqueId;
 
+    @Column(length = 300)
+    private String titulo;
+
     @Column(nullable = false)
     private short orden;
 

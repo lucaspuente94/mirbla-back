@@ -152,6 +152,18 @@ public class NomencladorAdminController {
         return adminService.crearPosicion(dto, principal.getName());
     }
 
+    @DeleteMapping("/posiciones/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminarPosicion(@PathVariable String id, Principal principal) {
+        adminService.eliminarPosicion(id, principal.getName());
+    }
+
+    @DeleteMapping("/listas/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void eliminarLista(@PathVariable Integer id, Principal principal) {
+        adminService.eliminarLista(id, principal.getName());
+    }
+
     @DeleteMapping("/codigos/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void eliminarCodigo(@PathVariable String id, Principal principal) {

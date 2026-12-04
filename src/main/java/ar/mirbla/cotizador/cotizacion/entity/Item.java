@@ -4,9 +4,14 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Línea del documento de cotización; corresponde a un producto o servicio del catálogo.
@@ -49,6 +54,16 @@ public class Item {
 
     @Column(name = "detalle_puntual", length = 300)
     private String detallePuntual;
+
+    @Column(length = 300)
+    private String titulo;
+
+    @Column(columnDefinition = "text")
+    private String intro;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private Map<String, Object> campos = new HashMap<>();
 
     @Column(name = "codigo_configuracion_generado", length = 200)
     private String codigoConfiguracionGenerado;

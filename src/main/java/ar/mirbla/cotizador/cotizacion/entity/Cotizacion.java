@@ -5,8 +5,14 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Documento central del flujo de ventas.
@@ -86,6 +92,10 @@ public class Cotizacion {
 
     @Column(name = "unidad_caudal", nullable = false, length = 10)
     private String unidadCaudal = "lh";
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private List<Map<String, Object>> condiciones = new ArrayList<>();
 
     @Column(name = "motivo_devolucion", columnDefinition = "text")
     private String motivoDevolucion;

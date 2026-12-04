@@ -138,12 +138,14 @@ public class PdfComercialService {
                     .setScale(2, RoundingMode.HALF_UP);
             subtotalSinIva = subtotalSinIva.add(subtotal);
 
-            // Descripción: título del primer bloque resuelto incluido
-            String descripcion = item.getBloquesResueltos().stream()
-                    .filter(BloqueResuelto::isIncluido)
-                    .min(Comparator.comparingInt(BloqueResuelto::getOrden))
-                    .map(br -> titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId()))
-                    .orElse(item.getPlantillaId() != null ? item.getPlantillaId() : "");
+            // Los ítems anteriores a guardar el título se describen con el de su primera sección.
+            String descripcion = item.getTitulo() != null && !item.getTitulo().isBlank()
+                    ? item.getTitulo()
+                    : item.getBloquesResueltos().stream()
+                            .filter(BloqueResuelto::isIncluido)
+                            .min(Comparator.comparingInt(BloqueResuelto::getOrden))
+                            .map(br -> titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId()))
+                            .orElse(item.getPlantillaId() != null ? item.getPlantillaId() : "");
 
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("numeroDisplay", item.getNumeroDisplay() != null ? item.getNumeroDisplay() : "");

@@ -170,6 +170,7 @@ public class PdfTecnicoService {
         ctx.setVariable("clienteFinalNombre", clienteFinalNombre);
         ctx.setVariable("fechaDisplay", c.getFecha() != null ? c.getFecha().format(FECHA_DISPLAY) : "");
         ctx.setVariable("items", itemDtos);
+        ctx.setVariable("condiciones", condicionesTexto(c));
         ctx.setVariable("notas", notas);
         ctx.setVariable("hayDesvios", hayDesvios);
         ctx.setVariable("garantia", c.isGarantiaIncluida() ? garantiaTexto : null);
@@ -206,11 +207,14 @@ public class PdfTecnicoService {
     private ItemPdfDto toItemPdfDto(Item item, Map<String, String> titulosBloque) {
         List<BloqueResuelto> bloques = bloqueResueltoRepo.findByItemIdOrderByOrden(item.getId());
 
-        String titulo = bloques.stream()
-                .filter(BloqueResuelto::isIncluido)
-                .min(Comparator.comparingInt(BloqueResuelto::getOrden))
-                .map(br -> titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId()))
-                .orElse("");
+        // Los ítems anteriores a guardar el título se rotulan con el de su primera sección.
+        String titulo = item.getTitulo() != null && !item.getTitulo().isBlank()
+                ? item.getTitulo()
+                : bloques.stream()
+                        .filter(BloqueResuelto::isIncluido)
+                        .min(Comparator.comparingInt(BloqueResuelto::getOrden))
+                        .map(br -> tituloDe(br, titulosBloque))
+                        .orElse("");
 
         List<BloquePdfDto> bloqueDtos = bloques.stream()
                 .map(br -> toBloquePdfDto(br, titulosBloque))
@@ -221,6 +225,7 @@ public class PdfTecnicoService {
         return new ItemPdfDto(
                 item.getNumeroDisplay() != null ? item.getNumeroDisplay() : "",
                 titulo,
+                item.getIntro(),
                 item.getCantidad(),
                 item.getTag(),
                 item.getDetallePuntual(),
@@ -263,7 +268,7 @@ public class PdfTecnicoService {
     }
 
     private BloquePdfDto toBloquePdfDto(BloqueResuelto br, Map<String, String> titulosBloque) {
-        String titulo = titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId());
+        String titulo = tituloDe(br, titulosBloque);
         List<String> parrafos = new ArrayList<>();
         List<BloquePdfDto.BulletPdfDto> bullets = new ArrayList<>();
         boolean flagConfirmar = false;
@@ -305,6 +310,20 @@ public class PdfTecnicoService {
 
         return new BloquePdfDto(titulo, br.isIncluido(), parrafos, bullets,
                 br.getDetallePuntual(), flagConfirmar);
+    }
+
+    private static String tituloDe(BloqueResuelto br, Map<String, String> titulosBloque) {
+        return br.getTitulo() != null ? br.getTitulo() : titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId());
+    }
+
+    private static List<String> condicionesTexto(Cotizacion c) {
+        return c.getCondiciones().stream()
+                .map(cond -> {
+                    Object observacion = cond.get("observacion");
+                    String base = cond.get("parametro") + ": " + cond.get("valorTexto");
+                    return observacion == null || observacion.toString().isBlank() ? base : base + " (" + observacion + ")";
+                })
+                .toList();
     }
 
     // ── Helpers PDF ──────────────────────────────────────────────────────────

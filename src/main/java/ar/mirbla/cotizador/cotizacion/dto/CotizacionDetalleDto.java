@@ -29,6 +29,7 @@ public record CotizacionDetalleDto(
         boolean garantiaManual,
         String unidadPresion,
         String unidadCaudal,
+        List<Map<String, Object>> condiciones,
         boolean esEditable,
         CotizacionResumenDto.UsuarioRefDto creadoPor,
         List<ItemDetalleDto> items,
@@ -44,6 +45,8 @@ public record CotizacionDetalleDto(
             String relacion,
             Integer itemPadreId,
             String plantillaId,
+            String titulo,
+            String intro,
             short cantidad,
             String tag,
             String detallePuntual,
@@ -53,12 +56,14 @@ public record CotizacionDetalleDto(
             Integer bombaGolpes,
             String bombaCabezalCodigo,
             Map<String, String> opciones,
+            Map<String, Object> campos,
             List<BloqueResueltoDetalleDto> bloques
     ) {}
 
     public record BloqueResueltoDetalleDto(
             Integer id,
             String bloqueId,
+            String titulo,
             short orden,
             boolean incluido,
             String textoResuelto,

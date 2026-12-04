@@ -4,6 +4,7 @@ import java.util.List;
 
 /**
  * Ítem completamente resuelto: título, código de configuración, intro y bloques con texto final.
+ * {@code avisos} lista lo que conviene revisar de la selección; no impide guardar.
  */
 public record ItemResueltoDto(
         String etiqueta,
@@ -11,5 +12,6 @@ public record ItemResueltoDto(
         String codigoConfiguracion,
         String intro,
         List<BloqueResueltoDto> bloques,
-        BombaResueltaDto bomba
+        BombaResueltaDto bomba,
+        List<String> avisos
 ) {}

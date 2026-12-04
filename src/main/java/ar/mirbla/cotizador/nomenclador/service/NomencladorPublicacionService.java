@@ -94,7 +94,7 @@ public class NomencladorPublicacionService {
                         + "VALUES (?, ?, ?::jsonb, ?::jsonb, (" + SQL_DATOS_BORRADOR + ")) RETURNING id",
                 Long.class, usuario, nota == null || nota.isBlank() ? null : nota.trim(),
                 escribir(consultaService.arbolBorrador()), escribir(consultaService.reglas()));
-        // bloque_resuelto referencia a bloque y el PDF toma de ahí el título de cada sección.
+        // Las cotizaciones anteriores a guardar el título de cada sección lo toman de acá al generar el PDF.
         jdbc.update("INSERT INTO bloque (id, titulo, tipo_bloque, especial, orden_sugerido) "
                 + "SELECT 'nom_' || id, etiqueta, 'especial', 'nomenclador', 100 + numero FROM nomenclador_posicion "
                 + "ON CONFLICT (id) DO UPDATE SET titulo = EXCLUDED.titulo");

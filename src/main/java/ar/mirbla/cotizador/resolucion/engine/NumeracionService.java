@@ -75,6 +75,7 @@ public class NumeracionService {
     }
 
     private String tipoRelacion(ItemNumeracionInputDto item) {
-        return item.relacion() != null ? item.relacion() : "principal";
+        if (item.relacion() == null) return "principal";
+        return "alternativa_de".equals(item.relacion()) ? "alternativa" : item.relacion();
     }
 }

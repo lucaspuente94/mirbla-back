@@ -134,6 +134,34 @@ class NomencladorAdminControllerTest extends TestcontainersBase {
     }
 
     @Test
+    @DisplayName("Una posición se borra con sus códigos, salvo que la use una regla")
+    void eliminarPosicion() {
+        Map<String, Object> nueva = Map.of("etiqueta", "Posición a borrar", "seleccion", "unica", "activo", true);
+        String id = post(ADMIN + "/posiciones", nueva).getBody().get("id").asText();
+        post(ADMIN + "/posiciones/" + id + "/codigos",
+                Map.of("codigo", "ZZ", "descripcionCorta", "Código de la posición a borrar", "activo", true));
+
+        assertThat(borrar("/posiciones/" + id)).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(get(ADMIN, admin).getBody().get("posiciones")).hasSize(16);
+        assertThat(borrar("/posiciones/P1")).as("P1 aparece en reglas").isEqualTo(HttpStatus.CONFLICT);
+        post(ADMIN + "/descartar", null);
+    }
+
+    @Test
+    @DisplayName("Una lista de sub-códigos se borra solo si ningún código la usa")
+    void eliminarLista() {
+        int usada = StreamSupport.stream(get(ADMIN, admin).getBody().get("listas").spliterator(), false)
+                .filter(l -> l.get("nombre").asText().equals("Tipo de cañería")).findFirst().orElseThrow().get("id").asInt();
+        int libre = post(ADMIN + "/listas", Map.of("nombre", "Lista a borrar " + System.nanoTime())).getBody().get("id").asInt();
+        post(ADMIN + "/listas/" + libre + "/subcodigos",
+                Map.of("codigo", "Z1", "descripcionCorta", "Sub-código de la lista a borrar", "activo", true));
+
+        assertThat(borrar("/listas/" + usada)).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(borrar("/listas/" + libre)).isEqualTo(HttpStatus.NO_CONTENT);
+        post(ADMIN + "/descartar", null);
+    }
+
+    @Test
     @DisplayName("La vista previa arma el código y los textos con una combinación de ejemplo")
     void vistaPrevia_codigoYSecciones() {
         JsonNode nomenclador = get(ADMIN, admin).getBody();
@@ -223,6 +251,11 @@ class NomencladorAdminControllerTest extends TestcontainersBase {
 
     private void publicar() {
         assertThat(post(ADMIN + "/publicar", Map.of()).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    private HttpStatusCode borrar(String ruta) {
+        return restTemplate.exchange(ADMIN + ruta, HttpMethod.DELETE, new HttpEntity<>(admin), JsonNode.class)
+                .getStatusCode();
     }
 
     private ResponseEntity<JsonNode> post(String url, Object cuerpo) {

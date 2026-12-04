@@ -1,6 +1,7 @@
 package ar.mirbla.cotizador.resolucion.engine;
 
 import ar.mirbla.cotizador.catalogo.dto.*;
+import ar.mirbla.cotizador.nomenclador.dto.ReglaDto;
 import ar.mirbla.cotizador.nomenclador.service.SeleccionNomenclador;
 import ar.mirbla.cotizador.resolucion.dto.*;
 import org.slf4j.Logger;
@@ -42,13 +43,15 @@ public class ItemResolver {
      * @param bloques         todos los bloques del catálogo
      * @param familias        todas las familias de bomba del catálogo
      * @param opcionesSistema árbol de opciones del nomenclador (nuevo modelo)
+     * @param reglas          reglas del nomenclador, para los avisos de la selección
      */
     public ItemResolver(
             PlantillaDto plantilla,
             List<EjeDto> ejes,
             List<BloqueDto> bloques,
             List<FamiliaBombaDto> familias,
-            List<OpcionSistemaDto> opcionesSistema
+            List<OpcionSistemaDto> opcionesSistema,
+            List<ReglaDto> reglas
     ) {
         this.plantilla = plantilla;
         this.ejesPorId = ejes.stream().collect(Collectors.toMap(EjeDto::id, e -> e));
@@ -57,7 +60,7 @@ public class ItemResolver {
                 .collect(Collectors.toMap(ValorEjeDto::id, v -> v));
         this.bloquesPorId = bloques.stream().collect(Collectors.toMap(BloqueDto::id, b -> b));
         this.familiasPorId = familias.stream().collect(Collectors.toMap(FamiliaBombaDto::id, f -> f));
-        this.seleccion = new SeleccionNomenclador(opcionesSistema);
+        this.seleccion = new SeleccionNomenclador(opcionesSistema, reglas);
         this.placeholderEngine = new PlaceholderEngine();
         this.unidadesConverter = new UnidadesConverter();
     }
@@ -65,6 +68,11 @@ public class ItemResolver {
     /** Constructor legado (sin árbol nuevo) — solo para tests existentes. */
     public ItemResolver(PlantillaDto plantilla, List<EjeDto> ejes, List<BloqueDto> bloques, List<FamiliaBombaDto> familias) {
         this(plantilla, ejes, bloques, familias, List.of());
+    }
+
+    public ItemResolver(PlantillaDto plantilla, List<EjeDto> ejes, List<BloqueDto> bloques,
+                        List<FamiliaBombaDto> familias, List<OpcionSistemaDto> opcionesSistema) {
+        this(plantilla, ejes, bloques, familias, opcionesSistema, List.of());
     }
 
     /**
@@ -99,19 +107,28 @@ public class ItemResolver {
                 ? resolverFormula(plantilla.formulaIntro(), ctx) : "";
 
         // 4. Resolver bloques
-        List<BloqueResueltoDto> bloquesResueltos = Stream.concat(
+        Set<String> clavesNomenclador = seleccion.posiciones().stream()
+                .map(OpcionSistemaDto::nombreClave)
+                .collect(Collectors.toSet());
+        List<BloqueResueltoDto> bloquesResueltos = Stream.of(
                         plantilla.bloques().stream()
                                 .map(bloquesPorId::get)
                                 .filter(Objects::nonNull)
                                 .map(bloque -> resolverBloque(bloque, opciones, ctx, input.bomba())),
-                        seleccion.posiciones().stream().map(posicion -> bloqueDePosicion(posicion, opciones, ctx)))
+                        seleccion.posiciones().stream().map(posicion -> bloqueDePosicion(posicion, opciones, ctx)),
+                        plantilla.ejes().stream()
+                                .filter(ejeId -> !clavesNomenclador.contains(ejeId))
+                                .map(ejeId -> bloqueDeEje(ejeId, opciones, ctx)))
+                .flatMap(bloques -> bloques)
                 .filter(Objects::nonNull)
                 .toList();
 
         // 5. Resolver bomba seleccionada si existe
         BombaResueltaDto bombaResuelta = resolverBomba(input.bomba());
 
-        return new ItemResueltoDto(etiqueta, titulo, codigo, intro, bloquesResueltos, bombaResuelta);
+        List<String> avisos = plantilla.usaNomenclador() ? seleccion.avisos(opciones) : List.of();
+
+        return new ItemResueltoDto(etiqueta, titulo, codigo, intro, bloquesResueltos, bombaResuelta, avisos);
     }
 
     // ── contexto ────────────────────────────────────────────────────────────
@@ -338,6 +355,18 @@ public class ItemResolver {
         if (parrafos.isEmpty()) return null;
         return new BloqueResueltoDto("nom_" + posicion.id(), posicion.etiqueta().toUpperCase(), true,
                 parrafos, List.of(), false, false, false, null, true);
+    }
+
+    /** Sección con el texto comercial de lo elegido en un eje que no pasó al nomenclador. */
+    private BloqueResueltoDto bloqueDeEje(String ejeId, Map<String, String> opciones, Map<String, Object> ctx) {
+        EjeDto eje = ejesPorId.get(ejeId);
+        String valorId = opciones.get(ejeId);
+        if (eje == null || valorId == null) return null;
+        ValorEjeDto valor = valoresPorId.get(valorId.contains(":") ? valorId : ejeId + ":" + valorId);
+        if (valor == null || valor.textoComercial() == null || valor.textoComercial().isBlank()) return null;
+        return new BloqueResueltoDto("eje_" + ejeId, eje.nombre(), true,
+                List.of(placeholderEngine.resolverPermisivo(valor.textoComercial(), ctx)), List.of(),
+                false, false, false, null, true);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────

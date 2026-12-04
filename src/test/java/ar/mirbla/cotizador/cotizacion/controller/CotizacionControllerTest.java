@@ -16,6 +16,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.*;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -287,7 +290,126 @@ class CotizacionControllerTest extends TestcontainersBase {
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
+    // ── Ítems ─────────────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("El ítem guarda relación, detalle, título y lo que el usuario ajustó sobre sus secciones")
+    void agregarItem_guardaLoQueImprimeElPdf() {
+        Integer cotizacionId = crearCotizacion();
+        agregarItem(cotizacionId, itemSistema(Map.of("cantidadBombas", "P1.SQS", "tanque", "P8.TQ1000")));
+
+        Map<String, Object> alternativa = new HashMap<>(
+                itemSistema(Map.of("cantidadBombas", "P1.SQD", "accesoriosEspeciales", "P15.VR")));
+        alternativa.put("relacion", "alternativa");
+        alternativa.put("detallePuntual", "Entrega en obra");
+        alternativa.put("bloquesExcluidos", List.of("nom_P15"));
+        alternativa.put("detallesBloque", Map.of("nom_P1", "Con bomba de reserva"));
+        JsonNode detalle = agregarItem(cotizacionId, alternativa).getBody();
+
+        JsonNode item = detalle.get("items").get(1);
+        assertThat(item.get("relacion").asText()).isEqualTo("alternativa_de");
+        assertThat(item.get("numeroDisplay").asText()).isEqualTo("1b");
+        assertThat(item.get("detallePuntual").asText()).isEqualTo("Entrega en obra");
+        assertThat(item.get("titulo").asText()).startsWith("SISTEMA DE DOSIFICACIÓN SQD");
+        assertThat(seccion(item, "nom_P15").get("incluido").asBoolean()).isFalse();
+        assertThat(seccion(item, "nom_P1").get("detallePuntual").asText()).isEqualTo("Con bomba de reserva");
+        assertThat(seccion(item, "nom_P1").get("titulo").asText()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("El servidor rechaza una combinación que las reglas del nomenclador no permiten")
+    void agregarItem_combinacionProhibida_retorna400() {
+        Integer cotizacionId = crearCotizacion();
+
+        ResponseEntity<JsonNode> resp = agregarItem(cotizacionId,
+                itemSistema(Map.of("moduloConfig", "P3.M3", "accesoriosEspeciales", "P15.VR")));
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(resp.getBody().get("error").asText()).contains("VR no aplica");
+    }
+
+    @Test
+    @DisplayName("Actualizar un ítem reemplaza sus opciones y conserva los ajustes que se reenvían")
+    void actualizarItem_reemplazaOpciones() {
+        Integer cotizacionId = crearCotizacion();
+        JsonNode creado = agregarItem(cotizacionId,
+                itemSistema(Map.of("cantidadBombas", "P1.SQS", "tanque", "P8.TQ500"))).getBody();
+        int itemId = creado.get("items").get(0).get("id").asInt();
+
+        Map<String, Object> cambio = new HashMap<>(
+                itemSistema(Map.of("cantidadBombas", "P1.SQD", "tanque", "P8.TQ1000")));
+        cambio.put("bloquesExcluidos", List.of("nom_P8"));
+        ResponseEntity<JsonNode> resp = restTemplate.exchange(
+                "/api/v1/cotizaciones/" + cotizacionId + "/items/" + itemId, HttpMethod.PUT,
+                new HttpEntity<>(cambio, headersConToken(tecnicoAToken)), JsonNode.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode item = resp.getBody().get("items").get(0);
+        assertThat(item.get("opciones").get("cantidadBombas").asText()).isEqualTo("P1.SQD");
+        assertThat(item.get("titulo").asText()).contains("SQD").contains("TQ1000");
+        assertThat(seccion(item, "nom_P8").get("incluido").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Duplicar conserva las secciones excluidas y las condiciones de operación")
+    void duplicar_conservaAjustes() {
+        HttpHeaders headers = headersConToken(tecnicoAToken);
+        Integer cotizacionId = crearCotizacion();
+        restTemplate.exchange("/api/v1/cotizaciones/" + cotizacionId + "/encabezado", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("garantiaIncluida", true, "condiciones", List.of(Map.of(
+                        "parametroId", "caudalMax", "valor", 10, "parametro", "Caudal máximo",
+                        "valorTexto", "10 l/h"))), headers), JsonNode.class);
+        Map<String, Object> item = new HashMap<>(itemSistema(Map.of("cantidadBombas", "P1.SQS", "tanque", "P8.TQ500")));
+        item.put("bloquesExcluidos", List.of("nom_P8"));
+        agregarItem(cotizacionId, item);
+
+        Integer copiaId = restTemplate.exchange("/api/v1/cotizaciones/" + cotizacionId + "/duplicar",
+                HttpMethod.POST, new HttpEntity<>(headers), JsonNode.class).getBody().get("id").asInt();
+        JsonNode copia = restTemplate.exchange("/api/v1/cotizaciones/" + copiaId,
+                HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class).getBody();
+
+        assertThat(copia.get("condiciones").get(0).get("valorTexto").asText()).isEqualTo("10 l/h");
+        assertThat(seccion(copia.get("items").get(0), "nom_P8").get("incluido").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Resolver un ítem avisa lo que falta elegir y lo que ya no existe en el catálogo")
+    void resolverItem_devuelveAvisos() {
+        Map<String, Object> input = Map.of("plantillaId", "SQ",
+                "opciones", Map.of("cantidadBombas", "P1.SQS", "tanque", "P8.YA_NO_ESTA"));
+
+        JsonNode resuelto = restTemplate.exchange("/api/v1/resolucion/item", HttpMethod.POST,
+                new HttpEntity<>(input, headersConToken(tecnicoAToken)), JsonNode.class).getBody();
+
+        List<String> avisos = new ArrayList<>();
+        resuelto.get("avisos").forEach(a -> avisos.add(a.asText()));
+        assertThat(avisos).anyMatch(a -> a.contains("P8.YA_NO_ESTA ya no existe"));
+        assertThat(avisos).anyMatch(a -> a.startsWith("Sin elegir:") && a.contains("Tanque"));
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private Integer crearCotizacion() {
+        return restTemplate.exchange("/api/v1/cotizaciones", HttpMethod.POST,
+                new HttpEntity<>(Map.of("origen", "nueva", "clienteId", clienteId), headersConToken(tecnicoAToken)),
+                JsonNode.class).getBody().get("id").asInt();
+    }
+
+    private Map<String, Object> itemSistema(Map<String, String> opciones) {
+        return Map.of("plantillaId", "SQ", "cantidad", 1, "opciones", opciones);
+    }
+
+    private ResponseEntity<JsonNode> agregarItem(Integer cotizacionId, Map<String, Object> item) {
+        return restTemplate.exchange("/api/v1/cotizaciones/" + cotizacionId + "/items", HttpMethod.POST,
+                new HttpEntity<>(item, headersConToken(tecnicoAToken)), JsonNode.class);
+    }
+
+    private JsonNode seccion(JsonNode item, String bloqueId) {
+        for (JsonNode bloque : item.get("bloques")) {
+            if (bloqueId.equals(bloque.get("bloqueId").asText())) return bloque;
+        }
+        throw new AssertionError("El ítem no tiene la sección " + bloqueId);
+    }
 
     private String obtenerOCrearToken(String email, Rol rol) {
         if (usuarioRepo.findByEmail(email).isEmpty()) {

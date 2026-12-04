@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.function.BiConsumer;
+import java.util.stream.Collectors;
 
 /** Altas y ediciones del nomenclador. Cada cambio queda en {@code nomenclador_historial}. */
 @Service
@@ -89,6 +90,21 @@ public class NomencladorAdminService {
         posicion.setActivo(dto.activo());
         posicionRepo.save(posicion);
         registrar("posicion", id, "edicion", antes, json(posicion), usuario);
+    }
+
+    /** Borra la posición con sus códigos. Las cotizaciones ya emitidas conservan su texto. */
+    public void eliminarPosicion(String id, String usuario) {
+        NomencladorPosicion posicion = posicion(id);
+        boolean enReglas = reglaRepo.findAll().stream()
+                .anyMatch(r -> r.getPosicionId().equals(id) || esODesciendeDe(r.getObjetivo(), id));
+        if (enReglas) {
+            throw new ConflictException("Hay reglas que usan la posición " + posicion.getNumero()
+                    + ". Cambiá o borrá esas reglas primero.");
+        }
+        codigoRepo.deleteAll(codigoRepo.findByPosicionIdOrderByOrden(id));
+        codigoRepo.flush();
+        posicionRepo.delete(posicion);
+        registrar("posicion", id, "baja", json(posicion), null, usuario);
     }
 
     public CodigoDto crearCodigo(String posicionId, CodigoRequestDto dto, String usuario) {
@@ -155,6 +171,20 @@ public class NomencladorAdminService {
         lista.setNombre(dto.nombre().trim());
         listaRepo.save(lista);
         registrar("lista", String.valueOf(id), "edicion", antes, json(lista), usuario);
+    }
+
+    public void eliminarLista(Integer id, String usuario) {
+        NomencladorListaSub lista = lista(id);
+        List<NomencladorCodigo> usos = codigoRepo.findByListaSubId(id);
+        if (!usos.isEmpty()) {
+            throw new ConflictException("La lista " + lista.getNombre() + " la usan los códigos "
+                    + usos.stream().map(NomencladorCodigo::getCodigo).collect(Collectors.joining(", "))
+                    + ". Quitásela a esos códigos primero.");
+        }
+        subcodigoRepo.deleteAll(subcodigoRepo.findByListaIdOrderByOrden(id));
+        subcodigoRepo.flush();
+        listaRepo.delete(lista);
+        registrar("lista", String.valueOf(id), "baja", json(lista), null, usuario);
     }
 
     public SubcodigoDto crearSubcodigo(Integer listaId, CodigoRequestDto dto, String usuario) {

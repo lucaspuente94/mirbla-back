@@ -193,7 +193,7 @@
       <span class="rotulo">Ref. Int.:</span>
       <span th:text="${cotizacion.referenciaInterna}"></span>
       <span th:if="${cotizacion.revision > 1}">
-        &nbsp;&nbsp;<span class="rotulo">Rev.</span> <span th:text="${cotizacion.revision}"></span>
+        &#160;&#160;<span class="rotulo">Rev.</span> <span th:text="${cotizacion.revision}"></span>
       </span>
     </p>
     <p th:if="${cotizacion.prNumero != null and !cotizacion.prNumero.isEmpty()}">
@@ -204,7 +204,7 @@
       <span class="rotulo">Señores:</span>
       <span th:text="${clienteNombre}"></span>
       <span th:if="${clienteFinalNombre != null}">
-        &nbsp;/&nbsp;<span th:text="${clienteFinalNombre}"></span>
+        &#160;/&#160;<span th:text="${clienteFinalNombre}"></span>
       </span>
     </p>
     <p th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">

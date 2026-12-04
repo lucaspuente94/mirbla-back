@@ -253,7 +253,7 @@
       <span class="rotulo">Ref. Int.:</span>
       <span th:text="${cotizacion.referenciaInterna}"></span>
       <span th:if="${cotizacion.revision > 1}">
-        &nbsp;&nbsp;
+        &#160;&#160;
         <span class="rotulo">Rev.</span>
         <span th:text="${cotizacion.revision}"></span>
       </span>
@@ -266,7 +266,7 @@
       <span class="rotulo">Señores:</span>
       <span th:text="${clienteNombre}"></span>
       <span th:if="${clienteFinalNombre != null}">
-        &nbsp;/&nbsp;<span th:text="${clienteFinalNombre}"></span>
+        &#160;/&#160;<span th:text="${clienteFinalNombre}"></span>
       </span>
     </p>
     <p th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">
@@ -277,7 +277,7 @@
       <span class="rotulo">Fecha:</span>
       <span th:text="${fechaDisplay}"></span>
       <span th:if="${cotizacion.ciudad != null and !cotizacion.ciudad.isEmpty()}">
-        &nbsp;&mdash;&nbsp;<span th:text="${cotizacion.ciudad}"></span>
+        &#160;&#8212;&#160;<span th:text="${cotizacion.ciudad}"></span>
       </span>
     </p>
     <p th:if="${'budget'.equals(cotizacion.tipoPropuesta)}">
@@ -301,8 +301,7 @@
   <div th:if="${condiciones != null and not #lists.isEmpty(condiciones)}" class="condiciones-bloque">
     <p class="condiciones-titulo">Condiciones de operación:</p>
     <ul class="condiciones-lista">
-      <li th:each="cond : ${condiciones}"
-          th:text="${cond.parametroId + ': ' + cond.valorNumerico + (cond.observacion != null ? ' ' + cond.observacion : '')}"/>
+      <li th:each="cond : ${condiciones}" th:text="${cond}"/>
     </ul>
   </div>
 
@@ -322,6 +321,8 @@
     <p class="item-tag" th:if="${item.tag != null and !item.tag.isEmpty()}">
       <span class="rotulo">TAG:</span> <span th:text="${item.tag}"></span>
     </p>
+
+    <p th:if="${item.intro != null and !item.intro.isEmpty()}" th:text="${item.intro}"></p>
 
     <!-- Tabla de características de bomba -->
     <table th:if="${item.bomba != null}" class="bomba-tabla">

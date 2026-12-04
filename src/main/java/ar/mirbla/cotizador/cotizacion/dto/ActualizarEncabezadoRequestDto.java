@@ -1,6 +1,8 @@
 package ar.mirbla.cotizador.cotizacion.dto;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Request para actualizar el encabezado de una cotización.
@@ -18,5 +20,6 @@ public record ActualizarEncabezadoRequestDto(
         String proyecto,
         boolean garantiaIncluida,
         String unidadPresion,
-        String unidadCaudal
+        String unidadCaudal,
+        List<Map<String, Object>> condiciones
 ) {}

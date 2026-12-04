@@ -9,6 +9,7 @@ import ar.mirbla.cotizador.auth.repository.UsuarioRepository;
 import ar.mirbla.cotizador.cotizacion.dto.*;
 import ar.mirbla.cotizador.cotizacion.entity.*;
 import ar.mirbla.cotizador.cotizacion.repository.*;
+import ar.mirbla.cotizador.resolucion.dto.BloqueResueltoDto;
 import ar.mirbla.cotizador.resolucion.dto.BombaSeleccionadaDto;
 import ar.mirbla.cotizador.resolucion.dto.ItemNumeracionInputDto;
 import ar.mirbla.cotizador.resolucion.dto.ItemResolverInputDto;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Servicio de cotizaciones técnicas.
@@ -55,6 +57,9 @@ public class CotizacionService {
 
     private static final Logger log = LoggerFactory.getLogger(CotizacionService.class);
     private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern("ddMMyy");
+    private static final String RELACION_PRINCIPAL = "principal";
+    private static final Set<String> RELACIONES =
+            Set.of(RELACION_PRINCIPAL, "alternativa_de", "opcional", "adicional", "deduccion", "servicio");
 
     private final CotizacionRepository cotizacionRepo;
     private final ItemRepository itemRepo;
@@ -67,6 +72,7 @@ public class CotizacionService {
     private final ClienteFinalRepository clienteFinalRepo;
     private final ResolucionService resolucionService;
     private final NumeracionService numeracionService;
+    private final IntroService introService;
     private final ObjectMapper objectMapper;
 
     public CotizacionService(
@@ -81,6 +87,7 @@ public class CotizacionService {
             ClienteFinalRepository clienteFinalRepo,
             ResolucionService resolucionService,
             NumeracionService numeracionService,
+            IntroService introService,
             ObjectMapper objectMapper
     ) {
         this.cotizacionRepo = cotizacionRepo;
@@ -94,6 +101,7 @@ public class CotizacionService {
         this.clienteFinalRepo = clienteFinalRepo;
         this.resolucionService = resolucionService;
         this.numeracionService = numeracionService;
+        this.introService = introService;
         this.objectMapper = objectMapper;
     }
 
@@ -229,6 +237,7 @@ public class CotizacionService {
         c.setGarantiaIncluida(dto.garantiaIncluida());
         if (dto.unidadPresion() != null) c.setUnidadPresion(dto.unidadPresion());
         if (dto.unidadCaudal() != null) c.setUnidadCaudal(dto.unidadCaudal());
+        if (dto.condiciones() != null) c.setCondiciones(dto.condiciones());
 
         if (dto.asignadoAId() != null) {
             Usuario asignado = usuarioRepo.findById(dto.asignadoAId())
@@ -256,7 +265,7 @@ public class CotizacionService {
         Cotizacion c = obtenerCotizacion(cotizacionId);
         verificarPermiso(c, emailActual);
 
-        // Resolver el ítem con el motor
+        exigirReglas(dto);
         ItemResueltoDto resuelto = resolverItem(dto, c);
 
         // Calcular nuevo orden
@@ -267,12 +276,13 @@ public class CotizacionService {
         item.setCotizacionId(cotizacionId);
         item.setOrden(nuevoOrden);
         item.setPlantillaId(dto.plantillaId());
-        item.setRelacion(dto.relacion() != null ? dto.relacion() : "principal");
+        item.setRelacion(dto.relacion() != null ? relacionGuardada(dto.relacion()) : RELACION_PRINCIPAL);
         item.setItemPadreId(dto.itemPadreId());
         item.setCantidad(dto.cantidad() > 0 ? dto.cantidad() : 1);
         item.setTag(dto.tag());
         item.setDetallePuntual(dto.detallePuntual());
-        item.setCodigoConfiguracionGenerado(resuelto.codigoConfiguracion());
+        item.setCampos(dto.campos() != null ? dto.campos() : Map.of());
+        aplicarResuelto(item, resuelto);
 
         if (dto.bomba() != null) {
             item.setBombaFamiliaId(dto.bomba().familiaId());
@@ -281,23 +291,11 @@ public class CotizacionService {
             item.setBombaCabezalCodigo(dto.bomba().cabezal());
         }
 
-        // Guardar opciones
-        if (dto.opciones() != null) {
-            dto.opciones().forEach((ejeId, valorId) -> {
-                ItemOpcion op = new ItemOpcion();
-                op.setEjeId(ejeId);
-                op.setValorEjeId(valorId);
-                item.getOpciones().add(op);
-                op.setItemId(item.getId()); // se establece después del save
-            });
-        }
-
+        // Las opciones llevan el id del ítem, que recién existe después del primer guardado.
         itemRepo.save(item);
+        agregarOpciones(item, dto.opciones());
 
-        // Ahora que item tiene id, vincular opciones y guardar bloques
-        item.getOpciones().forEach(op -> op.setItemId(item.getId()));
-
-        guardarBloquesResueltos(item, resuelto);
+        guardarBloquesResueltos(item, resuelto, AjustesBloques.de(dto));
         renumerarItems(cotizacionId);
         cotizacionRepo.save(c);
 
@@ -320,15 +318,17 @@ public class CotizacionService {
             throw new IllegalArgumentException("El ítem no pertenece a la cotización indicada");
         }
 
+        exigirReglas(dto);
         ItemResueltoDto resuelto = resolverItem(dto, c);
 
         item.setPlantillaId(dto.plantillaId());
-        item.setRelacion(dto.relacion() != null ? dto.relacion() : item.getRelacion());
+        item.setRelacion(dto.relacion() != null ? relacionGuardada(dto.relacion()) : item.getRelacion());
         item.setItemPadreId(dto.itemPadreId());
         item.setCantidad(dto.cantidad() > 0 ? dto.cantidad() : item.getCantidad());
         item.setTag(dto.tag());
         item.setDetallePuntual(dto.detallePuntual());
-        item.setCodigoConfiguracionGenerado(resuelto.codigoConfiguracion());
+        if (dto.campos() != null) item.setCampos(dto.campos());
+        aplicarResuelto(item, resuelto);
 
         if (dto.bomba() != null) {
             item.setBombaFamiliaId(dto.bomba().familiaId());
@@ -337,22 +337,13 @@ public class CotizacionService {
             item.setBombaCabezalCodigo(dto.bomba().cabezal());
         }
 
-        // Reemplazar opciones
+        // item_opcion es único por (ítem, eje): las filas viejas tienen que borrarse antes de insertar las nuevas.
         item.getOpciones().clear();
-        if (dto.opciones() != null) {
-            dto.opciones().forEach((ejeId, valorId) -> {
-                ItemOpcion op = new ItemOpcion();
-                op.setItemId(item.getId());
-                op.setEjeId(ejeId);
-                op.setValorEjeId(valorId);
-                item.getOpciones().add(op);
-            });
-        }
-
-        // Reemplazar bloques resueltos
         item.getBloquesResueltos().clear();
-        itemRepo.save(item);
-        guardarBloquesResueltos(item, resuelto);
+        itemRepo.saveAndFlush(item);
+        agregarOpciones(item, dto.opciones());
+        guardarBloquesResueltos(item, resuelto, AjustesBloques.de(dto));
+        renumerarItems(cotizacionId);
         cotizacionRepo.save(c);
         return toDetalleDto(c, emailActual);
     }
@@ -624,6 +615,7 @@ public class CotizacionService {
         c.setUnidadCaudal(origen.getUnidadCaudal());
         c.setGarantiaIncluida(origen.isGarantiaIncluida());
         c.setCiudad(origen.getCiudad());
+        c.setCondiciones(new ArrayList<>(origen.getCondiciones()));
         return c;
     }
 
@@ -639,21 +631,15 @@ public class CotizacionService {
             nuevoItem.setCantidad(itemOrigen.getCantidad());
             nuevoItem.setTag(itemOrigen.getTag());
             nuevoItem.setDetallePuntual(itemOrigen.getDetallePuntual());
+            nuevoItem.setCampos(new HashMap<>(itemOrigen.getCampos()));
             nuevoItem.setBombaFamiliaId(itemOrigen.getBombaFamiliaId());
             nuevoItem.setBombaModeloId(itemOrigen.getBombaModeloId());
             nuevoItem.setBombaGolpes(itemOrigen.getBombaGolpes());
             nuevoItem.setBombaCabezalCodigo(itemOrigen.getBombaCabezalCodigo());
 
-            // Copiar opciones
-            itemOrigen.getOpciones().forEach(opOrigen -> {
-                ItemOpcion op = new ItemOpcion();
-                op.setEjeId(opOrigen.getEjeId());
-                op.setValorEjeId(opOrigen.getValorEjeId());
-                nuevoItem.getOpciones().add(op);
-            });
-
             itemRepo.save(nuevoItem);
-            nuevoItem.getOpciones().forEach(op -> op.setItemId(nuevoItem.getId()));
+            agregarOpciones(nuevoItem, itemOrigen.getOpciones().stream()
+                    .collect(Collectors.toMap(ItemOpcion::getEjeId, ItemOpcion::getValorEjeId)));
 
             // Re-resolver con catálogo actual
             if (nuevoItem.getPlantillaId() != null) {
@@ -671,12 +657,12 @@ public class CotizacionService {
                     ItemResolverInputDto input = new ItemResolverInputDto(
                             nuevoItem.getPlantillaId(), opciones, bomba,
                             new UnidadesDto(destino.getUnidadPresion(), destino.getUnidadCaudal()),
-                            null);
+                            nuevoItem.getCampos());
 
                     ItemResueltoDto resuelto = resolucionService.resolverItem(input, "");
-                    nuevoItem.setCodigoConfiguracionGenerado(resuelto.codigoConfiguracion());
+                    aplicarResuelto(nuevoItem, resuelto);
                     itemRepo.save(nuevoItem);
-                    guardarBloquesResueltos(nuevoItem, resuelto);
+                    guardarBloquesResueltos(nuevoItem, resuelto, AjustesBloques.de(itemOrigen));
                 } catch (Exception e) {
                     log.warn("No se pudo re-resolver ítem plantilla={}: {}", nuevoItem.getPlantillaId(), e.getMessage());
                 }
@@ -715,20 +701,82 @@ public class CotizacionService {
         ItemResolverInputDto input = new ItemResolverInputDto(
                 dto.plantillaId(), opciones, bomba,
                 new UnidadesDto(cotizacion.getUnidadPresion(), cotizacion.getUnidadCaudal()),
-                null);
+                dto.campos());
 
         return resolucionService.resolverItem(input, "");
     }
 
-    private void guardarBloquesResueltos(Item item, ItemResueltoDto resuelto) {
+    private void agregarOpciones(Item item, Map<String, String> opciones) {
+        if (opciones == null) return;
+        opciones.forEach((ejeId, valorId) -> {
+            ItemOpcion op = new ItemOpcion();
+            op.setItemId(item.getId());
+            op.setEjeId(ejeId);
+            op.setValorEjeId(valorId);
+            item.getOpciones().add(op);
+        });
+    }
+
+    private void exigirReglas(AgregarItemRequestDto dto) {
+        if (dto.opciones() == null) return;
+        List<String> incumplidas = resolucionService.reglasIncumplidas(dto.opciones());
+        if (!incumplidas.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "La selección no cumple las reglas del nomenclador. " + String.join(". ", incumplidas));
+        }
+    }
+
+    /** El front y la numeración hablan de "alternativa"; la tabla la guarda como {@code alternativa_de}. */
+    private static String relacionGuardada(String relacion) {
+        String guardada = "alternativa".equals(relacion) ? "alternativa_de" : relacion;
+        if (!RELACIONES.contains(guardada)) {
+            throw new IllegalArgumentException("Relación inválida: " + relacion);
+        }
+        return guardada;
+    }
+
+    private static void aplicarResuelto(Item item, ItemResueltoDto resuelto) {
+        item.setTitulo(resuelto.titulo());
+        item.setIntro(resuelto.intro());
+        item.setCodigoConfiguracionGenerado(resuelto.codigoConfiguracion());
+    }
+
+    /** Lo que el usuario ajustó sobre las secciones del ítem: cuáles sacó y qué aclaración les puso. */
+    private record AjustesBloques(Set<String> excluidos, Map<String, String> detalles) {
+
+        static AjustesBloques de(AgregarItemRequestDto dto) {
+            return new AjustesBloques(
+                    dto.bloquesExcluidos() != null ? Set.copyOf(dto.bloquesExcluidos()) : Set.of(),
+                    dto.detallesBloque() != null ? dto.detallesBloque() : Map.of());
+        }
+
+        static AjustesBloques de(Item origen) {
+            Set<String> excluidos = new HashSet<>();
+            Map<String, String> detalles = new HashMap<>();
+            for (BloqueResuelto br : origen.getBloquesResueltos()) {
+                if (!br.isIncluido()) excluidos.add(br.getBloqueId());
+                if (br.getDetallePuntual() != null) detalles.put(br.getBloqueId(), br.getDetallePuntual());
+            }
+            return new AjustesBloques(excluidos, detalles);
+        }
+    }
+
+    private void guardarBloquesResueltos(Item item, ItemResueltoDto resuelto, AjustesBloques ajustes) {
         if (resuelto.bloques() == null) return;
-        for (int i = 0; i < resuelto.bloques().size(); i++) {
-            var bloqueDto = resuelto.bloques().get(i);
+        // Solo se guardan las secciones que llegan al documento; el resto del catálogo no se imprime.
+        List<BloqueResueltoDto> impresos = resuelto.bloques().stream()
+                .filter(BloqueResueltoDto::activadoPorCondicion)
+                .toList();
+        for (int i = 0; i < impresos.size(); i++) {
+            var bloqueDto = impresos.get(i);
+            String detalle = ajustes.detalles().get(bloqueDto.bloqueId());
             BloqueResuelto br = new BloqueResuelto();
             br.setItemId(item.getId());
             br.setBloqueId(bloqueDto.bloqueId());
+            br.setTitulo(bloqueDto.titulo());
             br.setOrden((short) i);
-            br.setIncluido(bloqueDto.incluido());
+            br.setIncluido(!ajustes.excluidos().contains(bloqueDto.bloqueId()));
+            br.setDetallePuntual(detalle == null || detalle.isBlank() ? null : detalle.trim());
             String textoResuelto = construirTextoResuelto(bloqueDto.parrafos(), bloqueDto.bullets());
             br.setTextoResuelto(textoResuelto);
             String flags = construirFlags(bloqueDto.flagAConfirmar(),
@@ -855,9 +903,9 @@ public class CotizacionService {
                 c.getFecha(), c.getCiudad(), c.getEstado(), c.getTipoPropuesta(), c.getAlcance(),
                 clienteRef, clienteFinalRef, c.getContactoId(),
                 c.getAsignadoA() != null ? c.getAsignadoA().getId() : null,
-                c.getProyecto(), c.getIntroGenerada(), c.getTextoPuenteGenerado(),
+                c.getProyecto(), introService.generarIntro(c), introService.generarTextoPuente(c, items),
                 c.isGarantiaIncluida(), c.isGarantiaManual(),
-                c.getUnidadPresion(), c.getUnidadCaudal(),
+                c.getUnidadPresion(), c.getUnidadCaudal(), c.getCondiciones(),
                 esEditable, creadoPorRef,
                 itemDtos, notaDtos,
                 c.getCreadoAt(), c.getActualizadoAt());
@@ -870,17 +918,18 @@ public class CotizacionService {
         List<CotizacionDetalleDto.BloqueResueltoDetalleDto> bloques =
                 item.getBloquesResueltos().stream()
                         .map(br -> new CotizacionDetalleDto.BloqueResueltoDetalleDto(
-                                br.getId(), br.getBloqueId(), br.getOrden(),
+                                br.getId(), br.getBloqueId(), br.getTitulo(), br.getOrden(),
                                 br.isIncluido(), br.getTextoResuelto(),
                                 br.getDetallePuntual(), br.getFlags()))
                         .toList();
 
         return new CotizacionDetalleDto.ItemDetalleDto(
                 item.getId(), item.getOrden(), item.getNumeroDisplay(), item.getRelacion(),
-                item.getItemPadreId(), item.getPlantillaId(), item.getCantidad(),
+                item.getItemPadreId(), item.getPlantillaId(), item.getTitulo(), item.getIntro(),
+                item.getCantidad(),
                 item.getTag(), item.getDetallePuntual(), item.getCodigoConfiguracionGenerado(),
                 item.getBombaFamiliaId(), item.getBombaModeloId(),
                 item.getBombaGolpes(), item.getBombaCabezalCodigo(),
-                opciones, bloques);
+                opciones, item.getCampos(), bloques);
     }
 }
