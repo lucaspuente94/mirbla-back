@@ -16,6 +16,7 @@ public record ActualizarEncabezadoRequestDto(
         Integer clienteId,
         Integer clienteFinalId,
         Integer contactoId,
+        String contacto,
         Integer asignadoAId,
         String proyecto,
         boolean garantiaIncluida,

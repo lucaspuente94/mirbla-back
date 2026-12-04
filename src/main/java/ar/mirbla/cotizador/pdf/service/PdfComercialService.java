@@ -1,5 +1,6 @@
 package ar.mirbla.cotizador.pdf.service;
 
+import ar.mirbla.cotizador.auth.repository.UsuarioRepository;
 import ar.mirbla.cotizador.admin.entity.Cliente;
 import ar.mirbla.cotizador.admin.entity.ClienteFinal;
 import ar.mirbla.cotizador.admin.repository.ClienteFinalRepository;
@@ -65,6 +66,8 @@ public class PdfComercialService {
     private final StorageService storageService;
     private final SpringTemplateEngine templateEngine;
     private final ObjectMapper objectMapper;
+    private final PdfTecnicoService pdfTecnicoService;
+    private final UsuarioRepository usuarioRepo;
 
     public PdfComercialService(
             CotizacionRepository cotizacionRepo,
@@ -77,7 +80,9 @@ public class PdfComercialService {
             ClienteFinalRepository clienteFinalRepo,
             StorageService storageService,
             SpringTemplateEngine templateEngine,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            PdfTecnicoService pdfTecnicoService,
+            UsuarioRepository usuarioRepo) {
         this.cotizacionRepo = cotizacionRepo;
         this.itemRepo = itemRepo;
         this.bloqueRepo = bloqueRepo;
@@ -89,6 +94,8 @@ public class PdfComercialService {
         this.storageService = storageService;
         this.templateEngine = templateEngine;
         this.objectMapper = objectMapper;
+        this.pdfTecnicoService = pdfTecnicoService;
+        this.usuarioRepo = usuarioRepo;
     }
 
     /**
@@ -108,6 +115,12 @@ public class PdfComercialService {
         if (!"lista_para_generar".equals(c.getEstado()) && !"generada".equals(c.getEstado())) {
             throw new ConflictException(
                     "El PDF comercial solo se puede generar desde lista_para_generar o generada. Estado: " + c.getEstado());
+        }
+
+        // Una oferta generada se entrega siempre con el mismo archivo: no se vuelve a armar.
+        if ("generada".equals(c.getEstado()) && c.getPdfComercialGenerado() != null
+                && storageService.existe(c.getPdfComercialGenerado())) {
+            return storageService.firmarUrl(c.getPdfComercialGenerado());
         }
 
         OfertaComercial oferta = ofertaRepo.findByCotizacionId(cotizacionId)
@@ -202,7 +215,7 @@ public class PdfComercialService {
         String clienteSanitizado = sanitizarNombreArchivo(clienteNombre);
         String refSanitizada = sanitizarNombreArchivo(
                 c.getReferenciaInterna() != null ? c.getReferenciaInterna() : "COT");
-        String nombreArchivo = refSanitizada + "_" + clienteSanitizado + "_" + fechaStr + "_comercial.pdf";
+        String nombreArchivo = refSanitizada + "_" + clienteSanitizado + "_" + fechaStr + "_" + c.getId() + "_comercial.pdf";
 
         // Guardar archivo
         storageService.guardar(nombreArchivo, pdfBytes);
@@ -211,13 +224,14 @@ public class PdfComercialService {
         String hashSha256 = calcularSha256(pdfBytes);
         registrarAuditoriaPdf(c, emailActual, "generacion_pdf", "comercial", nombreArchivo, hashSha256);
 
-        // Transicionar a generada si aún no estaba
-        if (!"generada".equals(c.getEstado())) {
-            String estadoAnterior = c.getEstado();
-            c.setEstado("generada");
-            cotizacionRepo.save(c);
+        String estadoAnterior = c.getEstado();
+        c.setEstado("generada");
+        c.setPdfComercialGenerado(nombreArchivo);
+        cotizacionRepo.save(c);
+        if (!"generada".equals(estadoAnterior)) {
             registrarAuditoriaEstado(c, emailActual, estadoAnterior, "generada");
         }
+        pdfTecnicoService.generarPdfTecnico(cotizacionId, emailActual);
 
         log.info("PDF comercial generado para cotización id={}: {}", cotizacionId, nombreArchivo);
         return storageService.firmarUrl(nombreArchivo);
@@ -283,6 +297,7 @@ public class PdfComercialService {
             a.setEvento("cambio_estado");
             a.setEstadoAnterior(estadoAnterior);
             a.setEstadoNuevo(estadoNuevo);
+            usuarioRepo.findByEmail(emailActual).ifPresent(u -> a.setUsuarioId(u.getId()));
             auditoriaRepo.save(a);
         } catch (Exception e) {
             log.warn("No se pudo registrar auditoría de estado: {}", e.getMessage());

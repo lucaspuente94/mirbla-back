@@ -7,9 +7,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/cotizaciones")
@@ -130,6 +132,17 @@ public class CotizacionController {
             @RequestBody(required = false) EnviarComercialRequestDto dto,
             Principal principal) {
         return cotizacionService.reenviar(id, dto, principal.getName());
+    }
+
+    @PostMapping("/{id}/tomar")
+    @PreAuthorize("hasAnyRole('TECNICO', 'ADMIN')")
+    public CotizacionDetalleDto tomar(@PathVariable Integer id, Principal principal) {
+        return cotizacionService.tomar(id, principal.getName());
+    }
+
+    @GetMapping("/{id}/historial")
+    public List<EventoHistorialDto> historial(@PathVariable Integer id) {
+        return cotizacionService.historial(id);
     }
 
     @PostMapping("/{id}/duplicar")

@@ -18,6 +18,8 @@ import ar.mirbla.cotizador.resolucion.dto.UnidadesDto;
 import ar.mirbla.cotizador.resolucion.engine.NumeracionService;
 import ar.mirbla.cotizador.resolucion.service.ResolucionService;
 import ar.mirbla.cotizador.shared.exception.ConflictException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +59,8 @@ public class CotizacionService {
 
     private static final Logger log = LoggerFactory.getLogger(CotizacionService.class);
     private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern("ddMMyy");
+    private static final Set<String> ESTADOS_EDITABLES = Set.of("borrador_tecnico", "en_revision");
+    private static final String EVENTO_MODIFICACION = "modificacion";
     private static final String RELACION_PRINCIPAL = "principal";
     private static final Set<String> RELACIONES =
             Set.of(RELACION_PRINCIPAL, "alternativa_de", "opcional", "adicional", "deduccion", "servicio");
@@ -233,6 +237,7 @@ public class CotizacionService {
         if (dto.clienteId() != null) c.setClienteId(dto.clienteId());
         if (dto.clienteFinalId() != null) c.setClienteFinalId(dto.clienteFinalId());
         if (dto.contactoId() != null) c.setContactoId(dto.contactoId());
+        if (dto.contacto() != null) c.setContacto(dto.contacto().isBlank() ? null : dto.contacto().trim());
         if (dto.proyecto() != null) c.setProyecto(dto.proyecto());
         c.setGarantiaIncluida(dto.garantiaIncluida());
         if (dto.unidadPresion() != null) c.setUnidadPresion(dto.unidadPresion());
@@ -496,6 +501,7 @@ public class CotizacionService {
         String estadoAnterior = c.getEstado();
         c.setEstado("pendiente_precio");
         cotizacionRepo.save(c);
+        itemRepo.findByCotizacionIdOrderByOrden(cotizacionId).forEach(item -> item.setCorreccionPedida(null));
 
         registrarAuditoria(c, emailActual, "cambio_estado", estadoAnterior, "pendiente_precio",
                 dto != null && dto.comentario() != null ? Map.of("comentario", dto.comentario()) : null);
@@ -503,7 +509,62 @@ public class CotizacionService {
         return toResumenDto(c, itemRepo.countByCotizacionId(cotizacionId), false);
     }
 
+    /**
+     * Un técnico toma una cotización devuelta que quedó sin destinatario.
+     *
+     * @throws ConflictException si no está devuelta o ya la tomó otra persona
+     */
+    @Transactional
+    public CotizacionDetalleDto tomar(Integer cotizacionId, String emailActual) {
+        Cotizacion c = obtenerCotizacion(cotizacionId);
+        Usuario usuario = buscarUsuarioPorEmail(emailActual);
+
+        if (!"en_revision".equals(c.getEstado())) {
+            throw new ConflictException("Solo se puede tomar una cotización devuelta para corregir");
+        }
+        if (c.getAsignadoA() != null && !c.getAsignadoA().getId().equals(usuario.getId())) {
+            throw new ConflictException("Ya la tomó " + c.getAsignadoA().getNombre());
+        }
+
+        c.setAsignadoA(usuario);
+        cotizacionRepo.save(c);
+        registrarAuditoria(c, emailActual, "toma", null, null, null);
+        return toDetalleDto(c, emailActual);
+    }
+
     // ── Consultas ────────────────────────────────────────────────────────────
+
+    /**
+     * Recorrido de la cotización: quién la armó y cada paso posterior, del más viejo al más nuevo.
+     * Las descargas de PDF no se listan.
+     */
+    @Transactional(readOnly = true)
+    public List<EventoHistorialDto> historial(Integer cotizacionId) {
+        Cotizacion c = obtenerCotizacion(cotizacionId);
+        List<Auditoria> eventos = auditoriaRepo.findByCotizacionIdOrderByIdAsc(cotizacionId).stream()
+                .filter(a -> !"generacion_pdf".equals(a.getEvento()))
+                .toList();
+        Map<Integer, String> nombres = usuarioRepo.findAllById(
+                        eventos.stream().map(Auditoria::getUsuarioId).filter(Objects::nonNull).collect(Collectors.toSet()))
+                .stream().collect(Collectors.toMap(Usuario::getId, Usuario::getNombre));
+
+        List<EventoHistorialDto> historial = new ArrayList<>();
+        historial.add(new EventoHistorialDto("creacion", null, "borrador_tecnico",
+                c.getCreadoPor().getNombre(), Map.of(), c.getCreadoAt()));
+        eventos.forEach(a -> historial.add(new EventoHistorialDto(
+                a.getEvento(), a.getEstadoAnterior(), a.getEstadoNuevo(),
+                nombres.get(a.getUsuarioId()), detalleDe(a), a.getCreadoAt())));
+        return historial;
+    }
+
+    private Map<String, Object> detalleDe(Auditoria a) {
+        if (a.getDetalle() == null) return Map.of();
+        try {
+            return objectMapper.readValue(a.getDetalle(), new TypeReference<>() {});
+        } catch (JsonProcessingException e) {
+            return Map.of();
+        }
+    }
 
     /**
      * Lista cotizaciones con filtros opcionales, paginada.
@@ -526,8 +587,7 @@ public class CotizacionService {
                 estado, tecnicoId, clienteId, q, pageable);
         return page.map(c -> {
             long count = itemRepo.countByCotizacionId(c.getId());
-            boolean esEditable = c.getCreadoPor().getId().equals(usuarioActual.getId());
-            return toResumenDto(c, count, esEditable);
+            return toResumenDto(c, count, esEditable(c, usuarioActual));
         });
     }
 
@@ -558,20 +618,49 @@ public class CotizacionService {
     }
 
     /**
-     * Verifica que el usuario actual sea el creador de la cotización o ADMIN.
-     * Lanza {@link AccessDeniedException} si no tiene permiso.
+     * Exige que el usuario pueda modificar la cotización y que siga en el sector técnico.
+     * Deja asentado en el historial quién la modificó.
      */
     private void verificarPermiso(Cotizacion c, String emailActual) {
-        Usuario u = buscarUsuarioPorEmail(emailActual);
-        boolean esAdmin = u.hasRol(ar.mirbla.cotizador.auth.entity.Rol.ADMIN);
-        boolean esPropietario = c.getCreadoPor().getId().equals(u.getId());
-        if (!esAdmin && !esPropietario) {
-            throw new AccessDeniedException("Solo el técnico propietario o ADMIN puede editar esta cotización");
+        Usuario u = verificarPropietarioOAdmin(c, emailActual);
+        if (!ESTADOS_EDITABLES.contains(c.getEstado())) {
+            throw new ConflictException("generada".equals(c.getEstado())
+                    ? "La oferta ya fue generada y queda como se emitió. Para cambiarla creá una nueva revisión."
+                    : "La cotización está en Comercial; para modificarla tiene que ser devuelta.");
         }
+        registrarModificacion(c, u);
     }
 
-    private void verificarPropietarioOAdmin(Cotizacion c, String emailActual) {
-        verificarPermiso(c, emailActual);
+    /** Pueden operar la cotización quien la armó, quien la tiene derivada y ADMIN. */
+    private Usuario verificarPropietarioOAdmin(Cotizacion c, String emailActual) {
+        Usuario u = buscarUsuarioPorEmail(emailActual);
+        if (!esResponsable(c, u)) {
+            throw new AccessDeniedException("Solo el técnico propietario o ADMIN puede editar esta cotización");
+        }
+        return u;
+    }
+
+    private boolean esResponsable(Cotizacion c, Usuario u) {
+        return esAdmin(u)
+                || c.getCreadoPor().getId().equals(u.getId())
+                || (c.getAsignadoA() != null && c.getAsignadoA().getId().equals(u.getId()));
+    }
+
+    private boolean esEditable(Cotizacion c, Usuario u) {
+        return ESTADOS_EDITABLES.contains(c.getEstado()) && esResponsable(c, u);
+    }
+
+    // Un evento por tanda: el asistente guarda cada cambio y no interesa uno por llamada.
+    // El armado inicial de quien la creó no cuenta como modificación.
+    private void registrarModificacion(Cotizacion c, Usuario u) {
+        boolean armadoInicial = "borrador_tecnico".equals(c.getEstado()) && c.getCreadoPor().getId().equals(u.getId());
+        if (armadoInicial) return;
+        boolean yaAsentada = auditoriaRepo.findFirstByCotizacionIdOrderByIdDesc(c.getId())
+                .filter(a -> EVENTO_MODIFICACION.equals(a.getEvento()) && u.getId().equals(a.getUsuarioId()))
+                .isPresent();
+        if (!yaAsentada) {
+            registrarAuditoria(c, u.getEmail(), EVENTO_MODIFICACION, null, null, null);
+        }
     }
 
     private boolean esAdmin(Usuario u) {
@@ -608,6 +697,7 @@ public class CotizacionService {
         c.setClienteId(origen.getClienteId());
         c.setClienteFinalId(origen.getClienteFinalId());
         c.setContactoId(origen.getContactoId());
+        c.setContacto(origen.getContacto());
         c.setProyecto(origen.getProyecto());
         c.setTipoPropuesta(origen.getTipoPropuesta());
         c.setAlcance(origen.getAlcance());
@@ -862,13 +952,12 @@ public class CotizacionService {
                 c.getId(), c.getReferenciaInterna(), c.getPrNumero(), c.getRevision(),
                 c.getFecha(), c.getEstado(), c.getTipoPropuesta(), c.getAlcance(),
                 clienteRef, clienteFinalRef, c.getProyecto(), esEditable, creadoPorRef,
-                itemsCount, c.getActualizadoAt(), motivoVigente(c));
+                itemsCount, c.getActualizadoAt(), motivoVigente(c), asignadoARef(c));
     }
 
     private CotizacionDetalleDto toDetalleDto(Cotizacion c, String emailActual) {
         Usuario usuarioActual = buscarUsuarioPorEmail(emailActual);
-        boolean esEditable = c.getCreadoPor().getId().equals(usuarioActual.getId())
-                || esAdmin(usuarioActual);
+        boolean esEditable = esEditable(c, usuarioActual);
 
         CotizacionResumenDto.ClienteRefDto clienteRef = null;
         if (c.getClienteId() != null) {
@@ -901,14 +990,19 @@ public class CotizacionService {
         return new CotizacionDetalleDto(
                 c.getId(), c.getReferenciaInterna(), c.getPrNumero(), c.getRevision(),
                 c.getFecha(), c.getCiudad(), c.getEstado(), c.getTipoPropuesta(), c.getAlcance(),
-                clienteRef, clienteFinalRef, c.getContactoId(),
+                clienteRef, clienteFinalRef, c.getContactoId(), c.getContacto(),
                 c.getAsignadoA() != null ? c.getAsignadoA().getId() : null,
                 c.getProyecto(), introService.generarIntro(c), introService.generarTextoPuente(c, items),
                 c.isGarantiaIncluida(), c.isGarantiaManual(),
                 c.getUnidadPresion(), c.getUnidadCaudal(), c.getCondiciones(),
                 esEditable, creadoPorRef,
                 itemDtos, notaDtos,
-                c.getCreadoAt(), c.getActualizadoAt(), motivoVigente(c));
+                c.getCreadoAt(), c.getActualizadoAt(), motivoVigente(c), asignadoARef(c));
+    }
+
+    private CotizacionResumenDto.UsuarioRefDto asignadoARef(Cotizacion c) {
+        return c.getAsignadoA() == null ? null
+                : new CotizacionResumenDto.UsuarioRefDto(c.getAsignadoA().getId(), c.getAsignadoA().getNombre());
     }
 
     /** El motivo queda guardado después del reenvío; solo se informa mientras la cotización sigue devuelta. */
@@ -935,6 +1029,6 @@ public class CotizacionService {
                 item.getTag(), item.getDetallePuntual(), item.getCodigoConfiguracionGenerado(),
                 item.getBombaFamiliaId(), item.getBombaModeloId(),
                 item.getBombaGolpes(), item.getBombaCabezalCodigo(),
-                opciones, item.getCampos(), bloques);
+                opciones, item.getCampos(), bloques, item.getCorreccionPedida());
     }
 }

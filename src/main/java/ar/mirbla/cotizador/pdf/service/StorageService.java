@@ -134,6 +134,10 @@ public class StorageService {
         }
     }
 
+    public boolean existe(String nombreArchivo) {
+        return Files.isRegularFile(Paths.get(storageProperties.pdfsPath()).resolve(nombreArchivo));
+    }
+
     /**
      * Lee un archivo del almacenamiento.
      *

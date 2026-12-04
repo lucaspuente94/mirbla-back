@@ -4,6 +4,8 @@ import ar.mirbla.cotizador.TestcontainersBase;
 import ar.mirbla.cotizador.resolucion.dto.*;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Map;
@@ -120,6 +122,29 @@ class ResolucionServiceIntegrationTest extends TestcontainersBase {
         assertThat(textoCompleto).contains("PSI");
         // No debe tener placeholders sin resolver
         assertThat(textoCompleto).doesNotContainPattern("\\{[\\w.]+}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SPP", "AGITADOR", "TABLERO_VDF_EXD", "TABLERO_ONOFF_EXD", "STARTUP", "KITS", "AISLACION", "DEDUCCION_CAUDALIMETRO"})
+    @DisplayName("Producto sin nomenclador: sus textos de catálogo salen en la oferta")
+    void productoSinNomenclador_imprimeSusTextos(String plantillaId) {
+        ItemResolverInputDto input = new ItemResolverInputDto(plantillaId, Map.of(), null, UnidadesDto.defaults(), null);
+
+        ItemResueltoDto resultado = resolucionService.resolverItem(input, "ITEM 1");
+
+        assertThat(resultado.bloques()).anyMatch(BloqueResueltoDto::activadoPorCondicion);
+        assertThat(recolectarTexto(resultado)).doesNotContainPattern("\\{[\\w.]+}");
+    }
+
+    @Test
+    @DisplayName("DPC sin material de tanque: avisa el dato faltante y no deja la llave en el título")
+    void resolverDPC_sinMaterial_avisa() {
+        ItemResolverInputDto input = new ItemResolverInputDto("DPC", Map.of(), null, UnidadesDto.defaults(), null);
+
+        ItemResueltoDto resultado = resolucionService.resolverItem(input, "ITEM 1");
+
+        assertThat(resultado.titulo()).doesNotContain("{");
+        assertThat(resultado.avisos()).anyMatch(a -> a.contains("materialTanque"));
     }
 
     @Test

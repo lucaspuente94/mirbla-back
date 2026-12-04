@@ -116,6 +116,12 @@ public class PdfTecnicoService {
         Cotizacion c = cotizacionRepo.findById(cotizacionId)
                 .orElseThrow(() -> new NoSuchElementException("Cotización no encontrada: " + cotizacionId));
 
+        // Una oferta generada se entrega siempre con el mismo archivo: no se vuelve a armar.
+        boolean generada = "generada".equals(c.getEstado());
+        if (generada && c.getPdfTecnicoGenerado() != null && storageService.existe(c.getPdfTecnicoGenerado())) {
+            return storageService.firmarUrl(c.getPdfTecnicoGenerado());
+        }
+
         // Congelar snapshot si no existe
         if (c.getSnapshotGeneradoAt() == null) {
             List<Item> items = itemRepo.findByCotizacionIdOrderByOrden(cotizacionId);
@@ -189,10 +195,17 @@ public class PdfTecnicoService {
         String clienteSanitizado = sanitizarNombreArchivo(clienteNombre);
         String refSanitizada = sanitizarNombreArchivo(
                 c.getReferenciaInterna() != null ? c.getReferenciaInterna() : "COT");
-        String nombreArchivo = refSanitizada + "_" + clienteSanitizado + "_" + fechaStr + "_tecnico.pdf";
+        // El archivo definitivo lleva el id: dos cotizaciones con la misma referencia no se pisan.
+        String nombreArchivo = generada
+                ? refSanitizada + "_" + clienteSanitizado + "_" + c.getId() + "_tecnico.pdf"
+                : refSanitizada + "_" + clienteSanitizado + "_" + fechaStr + "_tecnico.pdf";
 
         // Guardar archivo
         storageService.guardar(nombreArchivo, pdfBytes);
+        if (generada) {
+            c.setPdfTecnicoGenerado(nombreArchivo);
+            cotizacionRepo.save(c);
+        }
 
         // Registrar hash SHA-256 en auditoría
         String hashSha256 = calcularSha256(pdfBytes);
