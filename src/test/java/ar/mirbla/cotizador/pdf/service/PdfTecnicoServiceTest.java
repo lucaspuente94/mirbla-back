@@ -3,8 +3,6 @@ package ar.mirbla.cotizador.pdf.service;
 import ar.mirbla.cotizador.admin.repository.ClienteFinalRepository;
 import ar.mirbla.cotizador.admin.repository.ClienteRepository;
 import ar.mirbla.cotizador.catalogo.repository.BloqueRepository;
-import ar.mirbla.cotizador.catalogo.repository.NodoCatalogoRepository;
-import ar.mirbla.cotizador.catalogo.repository.TablaDesempenoRepository;
 import ar.mirbla.cotizador.cotizacion.entity.Cotizacion;
 import ar.mirbla.cotizador.cotizacion.entity.Item;
 import ar.mirbla.cotizador.cotizacion.repository.*;
@@ -48,8 +46,6 @@ class PdfTecnicoServiceTest {
     @Mock private ClienteFinalRepository clienteFinalRepo;
     @Mock private StorageService storageService;
     @Mock private SpringTemplateEngine templateEngine;
-    @Mock private NodoCatalogoRepository nodoCatalogoRepo;
-    @Mock private TablaDesempenoRepository tablaDesempenoRepo;
 
     private PdfTecnicoService service;
     private StorageService realStorageService;
@@ -61,8 +57,7 @@ class PdfTecnicoServiceTest {
         service = new PdfTecnicoService(
                 cotizacionRepo, itemRepo, bloqueResueltoRepo, auditoriaRepo,
                 notaRepo, bloqueRepo, clienteRepo, clienteFinalRepo,
-                storageService, templateEngine, objectMapper, introService,
-                nodoCatalogoRepo, tablaDesempenoRepo);
+                storageService, templateEngine, objectMapper, introService);
 
         // StorageService real para tests de token (sin disco: se mockea guardar/leer)
         PdfProperties pdfProps = new PdfProperties(600_000L, "test-secret-key-para-tests-unitarios");
