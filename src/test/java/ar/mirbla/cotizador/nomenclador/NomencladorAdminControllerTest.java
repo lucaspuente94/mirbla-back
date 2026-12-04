@@ -12,7 +12,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 import java.util.HashMap;
 import java.util.List;
@@ -63,16 +66,25 @@ class NomencladorAdminControllerTest extends TestcontainersBase {
 
         putSubcodigo(ts6, editado);
         try {
-            JsonNode arbol = get("/api/v1/catalogo/opciones-sistema", tecnico).getBody();
+            assertThat(nodo(arbolPublicado(), "P3.M1.TS6").get("textoPdf").asText())
+                    .as("el borrador no llega a los cotizadores hasta publicar").isEqualTo(original);
+            assertThat(get(ADMIN + "/publicacion", admin).getBody().get("pendiente").asBoolean()).isTrue();
+
+            publicar();
+            JsonNode arbol = arbolPublicado();
             assertThat(List.of("P3.M1.TS6", "P3.M2.TS6", "P3.M3.TS6"))
                     .allSatisfy(id -> assertThat(nodo(arbol, id).get("textoPdf").asText()).isEqualTo(editado));
+            assertThat(get(ADMIN + "/publicacion", admin).getBody().get("pendiente").asBoolean()).isFalse();
         } finally {
             putSubcodigo(ts6, original);
+            publicar();
         }
 
-        JsonNode ultimo = get(ADMIN + "/historial?size=1", admin).getBody().get("content").get(0);
-        assertThat(ultimo.get("entidad").asText()).isEqualTo("subcodigo");
-        assertThat(ultimo.get("usuario").asText()).isEqualTo("admin_nom@test.com");
+        JsonNode historial = get(ADMIN + "/historial?size=5", admin).getBody().get("content");
+        assertThat(historial).anySatisfy(cambio -> {
+            assertThat(cambio.get("entidad").asText()).isEqualTo("subcodigo");
+            assertThat(cambio.get("usuario").asText()).isEqualTo("admin_nom@test.com");
+        });
     }
 
     @Test
@@ -90,12 +102,96 @@ class NomencladorAdminControllerTest extends TestcontainersBase {
                 HttpMethod.POST, new HttpEntity<>(dto, admin), JsonNode.class);
         assertThat(repetido.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
+        publicar();
+        assertThat(nodo(arbolPublicado(), "P4." + codigo)).isNotNull();
+
         Map<String, Object> baja = new HashMap<>(dto);
         baja.put("activo", false);
         restTemplate.exchange(ADMIN + "/codigos/P4." + codigo, HttpMethod.PUT,
                 new HttpEntity<>(baja, admin), JsonNode.class);
-        JsonNode arbol = get("/api/v1/catalogo/opciones-sistema", tecnico).getBody();
-        assertThat(nodo(arbol, "P4." + codigo)).isNull();
+        publicar();
+        assertThat(nodo(arbolPublicado(), "P4." + codigo)).isNull();
+
+        assertThat(restTemplate.exchange(ADMIN + "/codigos/P4." + codigo, HttpMethod.DELETE,
+                new HttpEntity<>(admin), Void.class).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        publicar();
+    }
+
+    @Test
+    @DisplayName("Descartar el borrador deja el nomenclador como la última publicación")
+    void descartar_vuelveALoPublicado() {
+        Map<String, Object> nueva = Map.of("etiqueta", "Posición de prueba", "seleccion", "unica", "activo", true);
+        ResponseEntity<JsonNode> alta = restTemplate.exchange(ADMIN + "/posiciones", HttpMethod.POST,
+                new HttpEntity<>(nueva, admin), JsonNode.class);
+        assertThat(alta.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(alta.getBody().get("id").asText()).isEqualTo("P17");
+        assertThat(get(ADMIN + "/publicacion", admin).getBody().get("pendiente").asBoolean()).isTrue();
+
+        assertThat(post(ADMIN + "/descartar", null).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        assertThat(get(ADMIN, admin).getBody().get("posiciones")).hasSize(16);
+        assertThat(get(ADMIN + "/publicacion", admin).getBody().get("pendiente").asBoolean()).isFalse();
+    }
+
+    @Test
+    @DisplayName("La vista previa arma el código y los textos con una combinación de ejemplo")
+    void vistaPrevia_codigoYSecciones() {
+        JsonNode nomenclador = get(ADMIN, admin).getBody();
+        Map<String, String> opciones = Map.of(
+                claveDe(nomenclador, "P1"), "P1.SQD",
+                claveDe(nomenclador, "P3"), "P3.M2.TS6");
+
+        JsonNode vista = post(ADMIN + "/vista-previa", opciones).getBody();
+
+        assertThat(vista.get("codigo").asText()).isEqualTo("SQD M2TS6");
+        assertThat(vista.get("secciones")).extracting(s -> s.get("posicionId").asText()).contains("P1", "P3");
+    }
+
+    @Test
+    @DisplayName("Un código usado por una regla no se puede renombrar ni borrar")
+    void codigoConRegla_noSeRenombraNiBorra() {
+        JsonNode vr = codigo(get(ADMIN, admin).getBody(), "P15", "VR");
+        Map<String, Object> renombre = Map.of("codigo", "VRX",
+                "descripcionCorta", vr.get("descripcionCorta").asText(), "activo", true);
+
+        assertThat(restTemplate.exchange(ADMIN + "/codigos/P15.VR", HttpMethod.PUT,
+                new HttpEntity<>(renombre, admin), JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(restTemplate.exchange(ADMIN + "/codigos/P15.VR", HttpMethod.DELETE,
+                new HttpEntity<>(admin), JsonNode.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    @DisplayName("Renombrar un código sin reglas cambia su id y conserva los textos")
+    void renombrarCodigo() {
+        String codigo = "R" + (System.nanoTime() % 1_000_000);
+        Map<String, Object> dto = Map.of("codigo", codigo, "descripcionCorta", "Para renombrar", "activo", true);
+        restTemplate.exchange(ADMIN + "/posiciones/P4/codigos", HttpMethod.POST,
+                new HttpEntity<>(dto, admin), JsonNode.class);
+        Map<String, Object> renombre = new HashMap<>(dto);
+        renombre.put("codigo", codigo + "B");
+
+        ResponseEntity<JsonNode> resp = restTemplate.exchange(ADMIN + "/codigos/P4." + codigo, HttpMethod.PUT,
+                new HttpEntity<>(renombre, admin), JsonNode.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resp.getBody().get("id").asText()).isEqualTo("P4." + codigo + "B");
+        assertThat(resp.getBody().get("descripcionCorta").asText()).isEqualTo("Para renombrar");
+        post(ADMIN + "/descartar", null);
+    }
+
+    @Test
+    @DisplayName("Excel: lo exportado se vuelve a importar sin cambios y un archivo inválido da 400")
+    void excel_idaYVuelta() {
+        byte[] exportado = restTemplate.exchange(ADMIN + "/exportar", HttpMethod.GET,
+                new HttpEntity<>(admin), byte[].class).getBody();
+
+        ResponseEntity<JsonNode> importado = importar(exportado);
+        assertThat(importado.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(importado.getBody().get("creados").asInt()).isZero();
+        assertThat(importado.getBody().get("actualizados").asInt()).isZero();
+        assertThat(importado.getBody().get("sinCambios").asInt()).isGreaterThan(100);
+
+        assertThat(importar("no soy un excel".getBytes()).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
@@ -119,6 +215,39 @@ class NomencladorAdminControllerTest extends TestcontainersBase {
         ResponseEntity<JsonNode> resp = restTemplate.exchange(ADMIN + "/subcodigos/" + subcodigo.get("id").asInt(),
                 HttpMethod.PUT, new HttpEntity<>(dto, admin), JsonNode.class);
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    private JsonNode arbolPublicado() {
+        return get("/api/v1/catalogo/opciones-sistema", tecnico).getBody();
+    }
+
+    private void publicar() {
+        assertThat(post(ADMIN + "/publicar", Map.of()).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    }
+
+    private ResponseEntity<JsonNode> post(String url, Object cuerpo) {
+        return restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(cuerpo, admin), JsonNode.class);
+    }
+
+    private ResponseEntity<JsonNode> importar(byte[] contenido) {
+        HttpHeaders multipart = new HttpHeaders();
+        multipart.addAll(admin);
+        multipart.setContentType(MediaType.MULTIPART_FORM_DATA);
+        MultiValueMap<String, Object> cuerpo = new LinkedMultiValueMap<>();
+        cuerpo.add("archivo", new ByteArrayResource(contenido) {
+            @Override
+            public String getFilename() {
+                return "nomenclador.xlsx";
+            }
+        });
+        return restTemplate.exchange(ADMIN + "/importar", HttpMethod.POST,
+                new HttpEntity<>(cuerpo, multipart), JsonNode.class);
+    }
+
+    private static String claveDe(JsonNode nomenclador, String posicionId) {
+        return StreamSupport.stream(nomenclador.get("posiciones").spliterator(), false)
+                .filter(p -> p.get("id").asText().equals(posicionId))
+                .findFirst().orElseThrow().get("nombreClave").asText();
     }
 
     private ResponseEntity<JsonNode> get(String url, HttpHeaders headers) {

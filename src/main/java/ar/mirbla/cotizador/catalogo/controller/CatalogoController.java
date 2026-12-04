@@ -3,7 +3,7 @@ package ar.mirbla.cotizador.catalogo.controller;
 import ar.mirbla.cotizador.catalogo.dto.*;
 import ar.mirbla.cotizador.catalogo.service.CatalogoService;
 import ar.mirbla.cotizador.nomenclador.dto.ReglaDto;
-import ar.mirbla.cotizador.nomenclador.service.NomencladorConsultaService;
+import ar.mirbla.cotizador.nomenclador.service.NomencladorPublicacionService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,9 +18,9 @@ import java.util.List;
 public class CatalogoController {
 
     private final CatalogoService catalogoService;
-    private final NomencladorConsultaService nomencladorService;
+    private final NomencladorPublicacionService nomencladorService;
 
-    public CatalogoController(CatalogoService catalogoService, NomencladorConsultaService nomencladorService) {
+    public CatalogoController(CatalogoService catalogoService, NomencladorPublicacionService nomencladorService) {
         this.catalogoService = catalogoService;
         this.nomencladorService = nomencladorService;
     }
@@ -77,7 +77,7 @@ public class CatalogoController {
 
     @GetMapping("/opciones-sistema")
     public List<OpcionSistemaDto> getOpcionesSistema() {
-        return nomencladorService.arbolActivo();
+        return nomencladorService.arbol();
     }
 
     @GetMapping("/nomenclador/reglas")

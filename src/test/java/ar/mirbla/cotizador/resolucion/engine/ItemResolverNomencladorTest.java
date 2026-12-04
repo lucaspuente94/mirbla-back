@@ -18,7 +18,7 @@ class ItemResolverNomencladorTest {
     private static final PlantillaDto PLANTILLA = new PlantillaDto(
             "SQ", "sistemas", "Sistema de dosificación química", null, false, null,
             "SISTEMA {sistemaCodigo}", "{nomenclador}", null, Map.of(),
-            List.of("cantidadBombas", "moduloConfig", "accesoriosEspeciales"), List.of(), List.of(), Map.of());
+            List.of("cantidadBombas", "moduloConfig", "accesoriosEspeciales"), List.of(), List.of(), Map.of(), true);
 
     private static final List<OpcionSistemaDto> ARBOL = List.of(
             posicion(1, "cantidadBombas", "Tipo de Sistema de Inyección", "unica",

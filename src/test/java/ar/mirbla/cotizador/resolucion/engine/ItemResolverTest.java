@@ -148,7 +148,8 @@ class ItemResolverTest {
                 List.of("cantidadBombas", "materialLinea", "clasePresion", "area", "tanque", "tablero", "caudalimetro"),
                 List.of("bomba", "caracteristicas", "motor"),
                 List.of("FA"),
-                Map.of()
+                Map.of(),
+                false
         );
     }
 

@@ -10,4 +10,6 @@ public interface NomencladorCodigoRepository extends JpaRepository<NomencladorCo
     List<NomencladorCodigo> findAllByOrderByOrden();
 
     List<NomencladorCodigo> findByPosicionIdOrderByOrden(String posicionId);
+
+    List<NomencladorCodigo> findByListaSubId(Integer listaSubId);
 }

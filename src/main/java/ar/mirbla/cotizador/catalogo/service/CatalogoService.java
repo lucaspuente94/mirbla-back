@@ -3,8 +3,7 @@ package ar.mirbla.cotizador.catalogo.service;
 import ar.mirbla.cotizador.catalogo.dto.*;
 import ar.mirbla.cotizador.catalogo.entity.*;
 import ar.mirbla.cotizador.catalogo.repository.*;
-import ar.mirbla.cotizador.nomenclador.entity.NomencladorPosicion;
-import ar.mirbla.cotizador.nomenclador.repository.NomencladorPosicionRepository;
+import ar.mirbla.cotizador.nomenclador.service.NomencladorPublicacionService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -37,7 +36,7 @@ public class CatalogoService {
     private final PlantillaEjeRepository plantillaEjeRepo;
     private final PlantillaBloqueRepository plantillaBloqueRepo;
     private final PlantillaNodoRepository plantillaNodoRepo;
-    private final NomencladorPosicionRepository posicionRepo;
+    private final NomencladorPublicacionService nomencladorPublicado;
     private final ObjectMapper objectMapper;
 
     public CatalogoService(
@@ -52,7 +51,7 @@ public class CatalogoService {
             PlantillaEjeRepository plantillaEjeRepo,
             PlantillaBloqueRepository plantillaBloqueRepo,
             PlantillaNodoRepository plantillaNodoRepo,
-            NomencladorPosicionRepository posicionRepo,
+            NomencladorPublicacionService nomencladorPublicado,
             ObjectMapper objectMapper
     ) {
         this.tipoItemRepo = tipoItemRepo;
@@ -66,7 +65,7 @@ public class CatalogoService {
         this.plantillaEjeRepo = plantillaEjeRepo;
         this.plantillaBloqueRepo = plantillaBloqueRepo;
         this.plantillaNodoRepo = plantillaNodoRepo;
-        this.posicionRepo = posicionRepo;
+        this.nomencladorPublicado = nomencladorPublicado;
         this.objectMapper = objectMapper;
     }
 
@@ -85,9 +84,8 @@ public class CatalogoService {
         var plantillaEjes = plantillaEjeRepo.findAll();
         var plantillaBloques = plantillaBloqueRepo.findAll();
         var plantillaNodos = plantillaNodoRepo.findAll();
-        List<String> clavesNomenclador = posicionRepo.findAllByOrderByOrden().stream()
-                .filter(NomencladorPosicion::isActivo)
-                .map(NomencladorPosicion::getNombreClave)
+        List<String> clavesNomenclador = nomencladorPublicado.arbol().stream()
+                .map(OpcionSistemaDto::nombreClave)
                 .toList();
 
         // 2. Indexar por clave
@@ -162,7 +160,8 @@ public class CatalogoService {
                     ejesOrdenados,
                     bloquesOrdenados,
                     nodosPermitidos,
-                    defaults
+                    defaults,
+                    p.isUsaNomenclador()
             );
 
             if (tipoSlug != null) {

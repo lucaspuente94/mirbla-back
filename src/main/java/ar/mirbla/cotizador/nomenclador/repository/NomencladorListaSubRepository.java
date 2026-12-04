@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface NomencladorListaSubRepository extends JpaRepository<NomencladorListaSub, Integer> {
 
     boolean existsByNombreIgnoreCase(String nombre);
+
+    java.util.Optional<NomencladorListaSub> findByNombreIgnoreCase(String nombre);
 }

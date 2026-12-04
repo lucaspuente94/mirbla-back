@@ -7,6 +7,8 @@ import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.ListaSubDto;
 import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.PosicionDto;
 import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.SubcodigoDto;
 import ar.mirbla.cotizador.nomenclador.dto.ReglaDto;
+import ar.mirbla.cotizador.nomenclador.dto.VistaPreviaDto;
+import ar.mirbla.cotizador.nomenclador.dto.VistaPreviaDto.SeccionDto;
 import ar.mirbla.cotizador.nomenclador.entity.NomencladorCodigo;
 import ar.mirbla.cotizador.nomenclador.entity.NomencladorPosicion;
 import ar.mirbla.cotizador.nomenclador.entity.NomencladorSubcodigo;
@@ -46,8 +48,8 @@ public class NomencladorConsultaService {
         this.reglaRepo = reglaRepo;
     }
 
-    /** Árbol de opciones activas; cada código recibe los sub-códigos de su lista compartida. */
-    public List<OpcionSistemaDto> arbolActivo() {
+    /** Árbol de opciones activas del borrador; cada código recibe los sub-códigos de su lista compartida. */
+    public List<OpcionSistemaDto> arbolBorrador() {
         Map<String, List<NomencladorCodigo>> codigosPorPosicion = codigoRepo.findAllByOrderByOrden().stream()
                 .filter(NomencladorCodigo::isActivo)
                 .collect(Collectors.groupingBy(NomencladorCodigo::getPosicionId));
@@ -66,6 +68,15 @@ public class NomencladorConsultaService {
                 .map(r -> new ReglaDto(r.getId(), r.getObjetivo(), r.getTipo(),
                         r.getPosicionId(), r.getCodigos(), r.getNota()))
                 .toList();
+    }
+
+    public VistaPreviaDto vistaPrevia(Map<String, String> opciones) {
+        SeleccionNomenclador seleccion = new SeleccionNomenclador(arbolBorrador());
+        List<SeccionDto> secciones = seleccion.posiciones().stream()
+                .map(p -> new SeccionDto(p.id(), p.etiqueta().toUpperCase(), seleccion.textos(p, opciones)))
+                .filter(s -> !s.parrafos().isEmpty())
+                .toList();
+        return new VistaPreviaDto(seleccion.codigo(opciones, ""), secciones);
     }
 
     public NomencladorAdminDto vistaAdmin() {

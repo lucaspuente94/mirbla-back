@@ -1,6 +1,7 @@
 package ar.mirbla.cotizador.resolucion.engine;
 
 import ar.mirbla.cotizador.catalogo.dto.*;
+import ar.mirbla.cotizador.nomenclador.service.SeleccionNomenclador;
 import ar.mirbla.cotizador.resolucion.dto.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,8 +32,7 @@ public class ItemResolver {
     private final Map<String, BloqueDto> bloquesPorId;
     private final Map<String, FamiliaBombaDto> familiasPorId;
     /** Mapa plano de todas las opciones del árbol nuevo (P1.SQS, P3.M2.TS6, etc.). */
-    private final Map<String, OpcionSistemaDto> opcionesSistemaPorId;
-    private final List<OpcionSistemaDto> posiciones;
+    private final SeleccionNomenclador seleccion;
     private final PlaceholderEngine placeholderEngine;
     private final UnidadesConverter unidadesConverter;
 
@@ -57,8 +57,7 @@ public class ItemResolver {
                 .collect(Collectors.toMap(ValorEjeDto::id, v -> v));
         this.bloquesPorId = bloques.stream().collect(Collectors.toMap(BloqueDto::id, b -> b));
         this.familiasPorId = familias.stream().collect(Collectors.toMap(FamiliaBombaDto::id, f -> f));
-        this.opcionesSistemaPorId = flattenOpciones(opcionesSistema);
-        this.posiciones = opcionesSistema;
+        this.seleccion = new SeleccionNomenclador(opcionesSistema);
         this.placeholderEngine = new PlaceholderEngine();
         this.unidadesConverter = new UnidadesConverter();
     }
@@ -66,28 +65,6 @@ public class ItemResolver {
     /** Constructor legado (sin árbol nuevo) — solo para tests existentes. */
     public ItemResolver(PlantillaDto plantilla, List<EjeDto> ejes, List<BloqueDto> bloques, List<FamiliaBombaDto> familias) {
         this(plantilla, ejes, bloques, familias, List.of());
-    }
-
-    private static Map<String, OpcionSistemaDto> flattenOpciones(
-            List<OpcionSistemaDto> roots
-    ) {
-        Map<String, OpcionSistemaDto> map = new HashMap<>();
-        for (var root : roots) {
-            flattenNode(root, map);
-        }
-        return map;
-    }
-
-    private static void flattenNode(
-            OpcionSistemaDto node,
-            Map<String, OpcionSistemaDto> map
-    ) {
-        map.put(node.id(), node);
-        if (node.hijos() != null) {
-            for (var child : node.hijos()) {
-                flattenNode(child, map);
-            }
-        }
     }
 
     /**
@@ -110,7 +87,7 @@ public class ItemResolver {
         Map<String, Object> ctx = armarContexto(opciones, input.bomba(), unidades,
                 input.camposAdicionales());
 
-        ctx.put("nomenclador", codigoNomenclador(opciones, input.bomba()));
+        ctx.put("nomenclador", seleccion.codigo(opciones, codigoBomba(input.bomba())));
 
         // 2. Resolver código de configuración (se agrega al contexto)
         String codigo = resolverFormula(plantilla.formulaCodigoConfig(), ctx);
@@ -127,7 +104,7 @@ public class ItemResolver {
                                 .map(bloquesPorId::get)
                                 .filter(Objects::nonNull)
                                 .map(bloque -> resolverBloque(bloque, opciones, ctx, input.bomba())),
-                        posiciones.stream().map(posicion -> bloqueDePosicion(posicion, opciones, ctx)))
+                        seleccion.posiciones().stream().map(posicion -> bloqueDePosicion(posicion, opciones, ctx)))
                 .filter(Objects::nonNull)
                 .toList();
 
@@ -340,48 +317,22 @@ public class ItemResolver {
 
     // ── nomenclador ──────────────────────────────────────────────────────────
 
-    private static final String CLAVE_MODELO_BOMBA = "modeloBomba";
-
-    /** Ids elegidos en una posición; las de selección múltiple llegan separados por coma. */
     private List<OpcionSistemaDto> seleccionadas(String valor) {
-        if (valor == null || valor.isBlank()) return List.of();
-        return Arrays.stream(valor.split(","))
-                .map(String::trim)
-                .map(opcionesSistemaPorId::get)
-                .filter(Objects::nonNull)
-                .toList();
+        return seleccion.elegidas(valor);
     }
 
     private OpcionSistemaDto codigoPadre(OpcionSistemaDto opcion) {
-        return opcion.nivel() == 3 ? opcionesSistemaPorId.get(opcion.padreId()) : opcion;
+        return seleccion.codigoPadre(opcion);
     }
 
     private String codigoDePosicion(OpcionSistemaDto opcion) {
         return codigoPadre(opcion).codigo();
     }
 
-    /**
-     * Código de nomenclador como lo arma el BT.0001: una posición por tramo, código y
-     * sub-código pegados ({@code SQS IQE1.2DC175 M2TS6 A FL100 ... VR BC}).
-     */
-    private String codigoNomenclador(Map<String, String> opciones, BombaSeleccionadaDto bomba) {
-        return posiciones.stream()
-                .map(posicion -> CLAVE_MODELO_BOMBA.equals(posicion.nombreClave())
-                        ? codigoBomba(bomba)
-                        : seleccionadas(opciones.get(posicion.nombreClave())).stream()
-                                .map(o -> o.nivel() == 3 ? codigoPadre(o).codigo() + o.codigo() : o.codigo())
-                                .collect(Collectors.joining(" ")))
-                .filter(tramo -> !tramo.isBlank())
-                .collect(Collectors.joining(" "));
-    }
-
     /** Sección de la oferta con la descripción comercial de lo elegido en la posición. */
     private BloqueResueltoDto bloqueDePosicion(
             OpcionSistemaDto posicion, Map<String, String> opciones, Map<String, Object> ctx) {
-        List<String> parrafos = seleccionadas(opciones.get(posicion.nombreClave())).stream()
-                .flatMap(o -> o.nivel() == 3 ? Stream.of(codigoPadre(o), o) : Stream.of(o))
-                .map(OpcionSistemaDto::textoPdf)
-                .filter(texto -> texto != null && !texto.isBlank())
+        List<String> parrafos = seleccion.textos(posicion, opciones).stream()
                 .map(texto -> placeholderEngine.resolverPermisivo(texto, ctx))
                 .toList();
         if (parrafos.isEmpty()) return null;

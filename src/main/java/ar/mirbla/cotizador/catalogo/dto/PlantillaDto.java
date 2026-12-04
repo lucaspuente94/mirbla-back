@@ -17,5 +17,6 @@ public record PlantillaDto(
         List<String> ejes,
         List<String> bloques,
         List<String> familiasPermitidas,
-        Map<String, String> defaults
+        Map<String, String> defaults,
+        boolean usaNomenclador
 ) {}

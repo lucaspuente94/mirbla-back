@@ -1,12 +1,12 @@
 package ar.mirbla.cotizador.nomenclador.service;
 
-import ar.mirbla.cotizador.catalogo.repository.BloqueRepository;
 import ar.mirbla.cotizador.cotizacion.dto.PageDto;
 import ar.mirbla.cotizador.nomenclador.dto.CodigoRequestDto;
 import ar.mirbla.cotizador.nomenclador.dto.HistorialDto;
 import ar.mirbla.cotizador.nomenclador.dto.ListaSubRequestDto;
 import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.CodigoDto;
 import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.ListaSubDto;
+import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.PosicionDto;
 import ar.mirbla.cotizador.nomenclador.dto.NomencladorAdminDto.SubcodigoDto;
 import ar.mirbla.cotizador.nomenclador.dto.PosicionRequestDto;
 import ar.mirbla.cotizador.nomenclador.dto.ReglaDto;
@@ -39,15 +39,12 @@ import java.util.function.BiConsumer;
 @Transactional
 public class NomencladorAdminService {
 
-    private static final String BLOQUE_PREFIJO = "nom_";
-
     private final NomencladorPosicionRepository posicionRepo;
     private final NomencladorCodigoRepository codigoRepo;
     private final NomencladorListaSubRepository listaRepo;
     private final NomencladorSubcodigoRepository subcodigoRepo;
     private final NomencladorReglaRepository reglaRepo;
     private final NomencladorHistorialRepository historialRepo;
-    private final BloqueRepository bloqueRepo;
     private final ObjectMapper objectMapper;
 
     public NomencladorAdminService(
@@ -57,7 +54,6 @@ public class NomencladorAdminService {
             NomencladorSubcodigoRepository subcodigoRepo,
             NomencladorReglaRepository reglaRepo,
             NomencladorHistorialRepository historialRepo,
-            BloqueRepository bloqueRepo,
             ObjectMapper objectMapper
     ) {
         this.posicionRepo = posicionRepo;
@@ -66,8 +62,23 @@ public class NomencladorAdminService {
         this.subcodigoRepo = subcodigoRepo;
         this.reglaRepo = reglaRepo;
         this.historialRepo = historialRepo;
-        this.bloqueRepo = bloqueRepo;
         this.objectMapper = objectMapper;
+    }
+
+    public PosicionDto crearPosicion(PosicionRequestDto dto, String usuario) {
+        int numero = posicionRepo.findAll().stream().mapToInt(NomencladorPosicion::getNumero).max().orElse(0) + 1;
+        NomencladorPosicion nueva = new NomencladorPosicion();
+        nueva.setId("P" + numero);
+        nueva.setNumero((short) numero);
+        nueva.setNombreClave("posicion" + numero);
+        nueva.setEtiqueta(dto.etiqueta().trim());
+        nueva.setSeleccion(dto.seleccion());
+        nueva.setOrden((short) numero);
+        nueva.setActivo(dto.activo());
+        posicionRepo.save(nueva);
+        registrar("posicion", nueva.getId(), "alta", null, json(nueva), usuario);
+        return new PosicionDto(nueva.getId(), nueva.getNumero(), nueva.getNombreClave(), nueva.getEtiqueta(),
+                nueva.getSeleccion(), nueva.isActivo(), List.of());
     }
 
     public void actualizarPosicion(String id, PosicionRequestDto dto, String usuario) {
@@ -77,8 +88,6 @@ public class NomencladorAdminService {
         posicion.setSeleccion(dto.seleccion());
         posicion.setActivo(dto.activo());
         posicionRepo.save(posicion);
-        // El PDF toma el título de la sección del bloque asociado a la posición.
-        bloqueRepo.findById(BLOQUE_PREFIJO + id).ifPresent(b -> b.setTitulo(posicion.getEtiqueta()));
         registrar("posicion", id, "edicion", antes, json(posicion), usuario);
     }
 
@@ -104,10 +113,21 @@ public class NomencladorAdminService {
         NomencladorCodigo codigo = codigoRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Código no encontrado: " + id));
         String antes = json(codigo);
+        if (cambiaElCodigo(dto, codigo.getCodigo())) {
+            codigo = renombrado(codigo, codigoRequerido(dto));
+        }
         aplicar(codigo, dto);
         codigoRepo.save(codigo);
-        registrar("codigo", id, "edicion", antes, json(codigo), usuario);
+        registrar("codigo", codigo.getId(), "edicion", antes, json(codigo), usuario);
         return NomencladorConsultaService.toCodigoDto(codigo);
+    }
+
+    public void eliminarCodigo(String id, String usuario) {
+        NomencladorCodigo codigo = codigoRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Código no encontrado: " + id));
+        exigirSinReglas(codigo);
+        codigoRepo.delete(codigo);
+        registrar("codigo", id, "baja", json(codigo), null, usuario);
     }
 
     public void reordenarCodigos(String posicionId, List<String> idsEnOrden, String usuario) {
@@ -157,10 +177,26 @@ public class NomencladorAdminService {
         NomencladorSubcodigo subcodigo = subcodigoRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Sub-código no encontrado: " + id));
         String antes = json(subcodigo);
+        if (cambiaElCodigo(dto, subcodigo.getCodigo())) {
+            String nuevo = codigoRequerido(dto);
+            exigirSinReglas(subcodigo);
+            if (subcodigoRepo.existsByListaIdAndCodigoIgnoreCase(subcodigo.getListaId(), nuevo)) {
+                throw new ConflictException("Ya existe el sub-código " + nuevo + " en la lista");
+            }
+            subcodigo.setCodigo(nuevo);
+        }
         aplicar(subcodigo, dto);
         subcodigoRepo.save(subcodigo);
         registrar("subcodigo", String.valueOf(id), "edicion", antes, json(subcodigo), usuario);
         return NomencladorConsultaService.toSubcodigoDto(subcodigo);
+    }
+
+    public void eliminarSubcodigo(Integer id, String usuario) {
+        NomencladorSubcodigo subcodigo = subcodigoRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Sub-código no encontrado: " + id));
+        exigirSinReglas(subcodigo);
+        subcodigoRepo.delete(subcodigo);
+        registrar("subcodigo", String.valueOf(id), "baja", json(subcodigo), null, usuario);
     }
 
     public void reordenarSubcodigos(Integer listaId, List<Integer> idsEnOrden, String usuario) {
@@ -236,6 +272,53 @@ public class NomencladorAdminService {
             throw new IllegalArgumentException("El orden enviado no coincide con las filas existentes");
         }
         filas.forEach(fila -> setOrden.accept(fila, (short) idsEnOrden.indexOf(id.apply(fila))));
+    }
+
+    private boolean cambiaElCodigo(CodigoRequestDto dto, String actual) {
+        return dto.codigo() != null && !dto.codigo().isBlank() && !codigoRequerido(dto).equals(actual);
+    }
+
+    /** El id del código se arma con su texto, así que renombrar es reemplazar la fila. */
+    private NomencladorCodigo renombrado(NomencladorCodigo actual, String nuevoCodigo) {
+        exigirSinReglas(actual);
+        String nuevoId = NomencladorConsultaService.idHijo(actual.getPosicionId(), nuevoCodigo);
+        if (codigoRepo.existsById(nuevoId)) {
+            throw new ConflictException("Ya existe el código " + nuevoCodigo + " en la posición " + actual.getPosicionId());
+        }
+        NomencladorCodigo nuevo = new NomencladorCodigo();
+        nuevo.setId(nuevoId);
+        nuevo.setPosicionId(actual.getPosicionId());
+        nuevo.setCodigo(nuevoCodigo);
+        nuevo.setOrden(actual.getOrden());
+        codigoRepo.delete(actual);
+        return nuevo;
+    }
+
+    private void exigirSinReglas(NomencladorCodigo codigo) {
+        boolean usado = reglaRepo.findAll().stream().anyMatch(r ->
+                esODesciendeDe(r.getObjetivo(), codigo.getId())
+                        || r.getPosicionId().equals(codigo.getPosicionId())
+                        && r.getCodigos().stream().anyMatch(c -> esODesciendeDe(c, codigo.getCodigo())));
+        if (usado) {
+            throw new ConflictException("Hay una regla que usa el código " + codigo.getCodigo()
+                    + ". Cambiá o borrá esa regla primero.");
+        }
+    }
+
+    private void exigirSinReglas(NomencladorSubcodigo subcodigo) {
+        List<NomencladorCodigo> padres = codigoRepo.findByListaSubId(subcodigo.getListaId());
+        boolean usado = reglaRepo.findAll().stream().anyMatch(r -> padres.stream().anyMatch(padre ->
+                r.getObjetivo().equals(NomencladorConsultaService.idHijo(padre.getId(), subcodigo.getCodigo()))
+                        || r.getPosicionId().equals(padre.getPosicionId())
+                        && r.getCodigos().contains(padre.getCodigo() + "." + subcodigo.getCodigo())));
+        if (usado) {
+            throw new ConflictException("Hay una regla que usa el sub-código " + subcodigo.getCodigo()
+                    + ". Cambiá o borrá esa regla primero.");
+        }
+    }
+
+    private static boolean esODesciendeDe(String referencia, String base) {
+        return referencia.equals(base) || referencia.startsWith(base + ".");
     }
 
     private String codigoRequerido(CodigoRequestDto dto) {

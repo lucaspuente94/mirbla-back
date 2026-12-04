@@ -12,4 +12,6 @@ public interface NomencladorSubcodigoRepository extends JpaRepository<Nomenclado
     List<NomencladorSubcodigo> findByListaIdOrderByOrden(Integer listaId);
 
     boolean existsByListaIdAndCodigoIgnoreCase(Integer listaId, String codigo);
+
+    java.util.Optional<NomencladorSubcodigo> findByListaIdAndCodigoIgnoreCase(Integer listaId, String codigo);
 }
