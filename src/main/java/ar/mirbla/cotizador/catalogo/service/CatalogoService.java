@@ -208,6 +208,21 @@ public class CatalogoService {
     }
 
     /**
+     * Opciones que se pueden mantener y ofrecer: deja afuera las que pasaron a ser posiciones
+     * del nomenclador y ya no usa ningún producto. El motor sigue leyendo {@link #getEjes()}
+     * para resolver cotizaciones cargadas con esas opciones.
+     */
+    @Transactional(readOnly = true)
+    public List<EjeDto> getEjesVigentes() {
+        Set<String> enUso = plantillaEjeRepo.findAll().stream()
+                .map(PlantillaEje::getEjeId)
+                .collect(Collectors.toSet());
+        return getEjes().stream()
+                .filter(e -> e.posicionNomenclador() == null || enUso.contains(e.id()))
+                .toList();
+    }
+
+    /**
      * Retorna todos los bloques activos con sus variantes.
      */
     @Transactional(readOnly = true)

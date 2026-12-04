@@ -40,7 +40,7 @@ public class CatalogoController {
      */
     @GetMapping("/ejes")
     public List<EjeDto> getEjes() {
-        return catalogoService.getEjes();
+        return catalogoService.getEjesVigentes();
     }
 
     /**
