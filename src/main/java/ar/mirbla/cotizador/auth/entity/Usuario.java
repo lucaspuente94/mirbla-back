@@ -41,6 +41,11 @@ public class Usuario {
         return roles != null && roles.contains(rol);
     }
 
+    /** Reemplaza el conjunto de roles por uno solo. Útil en tests y creación de usuarios simples. */
+    public void setRol(Rol rol) {
+        this.roles = new HashSet<>(Set.of(rol));
+    }
+
     @Column(nullable = false)
     private boolean activo = true;
 

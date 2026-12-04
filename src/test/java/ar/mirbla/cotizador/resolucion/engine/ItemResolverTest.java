@@ -138,16 +138,17 @@ class ItemResolverTest {
 
     private PlantillaDto crearPlantillaSQ() {
         return new PlantillaDto(
-                "SQ", 1, "Sistema de dosificación química",
+                "SQ", "1", "Sistema de dosificación química",
                 "Skid con bomba dosificadora",
                 true, "sqs",
                 "SISTEMA DE DOSIFICACIÓN {sistemaCodigo} {tablero.codigo} {tanque.codigo}",
                 "{sistemaCodigo} {bomba} M {tablero.codigo} {tanque.codigo}",
                 "Recomendamos el sistema {cantidadBombasDescripcion}.",
-                Map.of("presionSuccionBar", 10),
+                Map.of("presionSuccionBar", (Object) 10),
                 List.of("cantidadBombas", "materialLinea", "clasePresion", "area", "tanque", "tablero", "caudalimetro"),
                 List.of("bomba", "caracteristicas", "motor"),
-                List.of("FA")
+                List.of("FA"),
+                Map.of()
         );
     }
 
@@ -155,13 +156,13 @@ class ItemResolverTest {
         return new ItemResolverInputDto(
                 "SQ",
                 Map.of(
-                        "cantidadBombas", "1",
-                        "materialLinea", "AISI316",
-                        "clasePresion", "1000",
-                        "area", "EXD",
-                        "tanque", "TQ1000",
-                        "tablero", "ONOFF",
-                        "caudalimetro", "MICROMOTION"
+                        "cantidadBombas", "cantidadBombas:1",
+                        "materialLinea", "materialLinea:AISI316",
+                        "clasePresion", "clasePresion:1000",
+                        "area", "area:EXD",
+                        "tanque", "tanque:TQ1000",
+                        "tablero", "tablero:ONOFF",
+                        "caudalimetro", "caudalimetro:MICROMOTION"
                 ),
                 new BombaSeleccionadaDto("FA", "FA 6", 115, "S6"),
                 UnidadesDto.defaults(),
@@ -244,13 +245,13 @@ class ItemResolverTest {
         ItemResolverInputDto inputStd = new ItemResolverInputDto(
                 "SQ",
                 Map.of(
-                        "cantidadBombas", "1",
-                        "materialLinea", "AISI316",
-                        "clasePresion", "1000",
-                        "area", "STD",
-                        "tanque", "TQ1000",
-                        "tablero", "ONOFF",
-                        "caudalimetro", "MICROMOTION"
+                        "cantidadBombas", "cantidadBombas:1",
+                        "materialLinea", "materialLinea:AISI316",
+                        "clasePresion", "clasePresion:1000",
+                        "area", "area:STD",
+                        "tanque", "tanque:TQ1000",
+                        "tablero", "tablero:ONOFF",
+                        "caudalimetro", "caudalimetro:MICROMOTION"
                 ),
                 new BombaSeleccionadaDto("FA", "FA 6", 115, "S6"),
                 UnidadesDto.defaults(),

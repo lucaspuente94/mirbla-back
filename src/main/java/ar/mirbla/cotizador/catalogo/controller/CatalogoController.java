@@ -62,4 +62,21 @@ public class CatalogoController {
     public List<FamiliaBombaDto> getFamilias() {
         return catalogoService.getFamilias();
     }
+
+    /**
+     * Árbol genérico de nodos del catálogo (raíces con sus hijos anidados).
+     */
+    @GetMapping("/nodos")
+    public List<NodoCatalogoDto> getNodos() {
+        return catalogoService.getNodos();
+    }
+
+    /**
+     * Árbol de opciones del nomenclador (16 posiciones × código × sub-código).
+     * Reemplaza /ejes para el nuevo modelo de catálogo.
+     */
+    @GetMapping("/opciones-sistema")
+    public List<OpcionSistemaDto> getOpcionesSistema() {
+        return catalogoService.getOpcionesSistema();
+    }
 }

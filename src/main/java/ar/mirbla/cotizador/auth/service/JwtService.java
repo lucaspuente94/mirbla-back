@@ -100,6 +100,11 @@ public class JwtService {
         return rolesStr.stream().map(Rol::valueOf).collect(Collectors.toSet());
     }
 
+    /** Devuelve el primer rol del token. Atajo para usuarios con un solo rol. */
+    public Rol extraerRol(String token) {
+        return extraerRoles(token).stream().findFirst().orElseThrow();
+    }
+
     // ── privados ────────────────────────────────────────────────────────────
 
     private String buildToken(Usuario usuario, long ttlMs, boolean esRefresh) {

@@ -26,9 +26,10 @@ import java.util.Map;
  * <tr><td>POST</td><td>/tipos</td><td>Crear tipo de ítem</td></tr>
  * <tr><td>PUT</td><td>/tipos/{id}</td><td>Actualizar tipo de ítem</td></tr>
  * <tr><td>DELETE</td><td>/tipos/{id}</td><td>Desactivar tipo (409 si tiene plantillas activas)</td></tr>
- * <tr><td>POST</td><td>/familias</td><td>Crear familia de bomba</td></tr>
- * <tr><td>POST</td><td>/modelos</td><td>Crear modelo de bomba</td></tr>
- * <tr><td>POST</td><td>/modelos/{id}/desempeno/import</td><td>Importar CSV de desempeño</td></tr>
+ * <tr><td>POST</td><td>/nodos</td><td>Crear nodo del catálogo</td></tr>
+ * <tr><td>PUT</td><td>/nodos/{id}</td><td>Actualizar nodo del catálogo</td></tr>
+ * <tr><td>DELETE</td><td>/nodos/{id}</td><td>Desactivar nodo</td></tr>
+ * <tr><td>POST</td><td>/nodos/{id}/desempeno/import</td><td>Importar CSV de desempeño</td></tr>
  * <tr><td>POST</td><td>/ejes</td><td>Crear eje de variación</td></tr>
  * <tr><td>POST</td><td>/ejes/{id}/valores</td><td>Agregar valor a eje</td></tr>
  * <tr><td>POST</td><td>/bloques</td><td>Crear bloque de texto</td></tr>
@@ -78,69 +79,48 @@ public class AdminCatalogoController {
         return ResponseEntity.noContent().build();
     }
 
-    // ── FamiliaBomba ─────────────────────────────────────────────────────────
+    // ── NodoCatalogo ─────────────────────────────────────────────────────────
 
-    @PostMapping("/familias")
+    @PostMapping("/nodos")
     @ResponseStatus(HttpStatus.CREATED)
-    public FamiliaBomba crearFamilia(@Valid @RequestBody FamiliaBombaRequestDto dto) {
-        return service.crearFamilia(dto);
+    public NodoCatalogo crearNodo(@Valid @RequestBody NodoCatalogoRequestDto dto) {
+        return service.crearNodo(dto);
     }
 
-    @PutMapping("/familias/{id}")
-    public FamiliaBomba actualizarFamilia(
+    @PutMapping("/nodos/{id}")
+    public NodoCatalogo actualizarNodo(
             @PathVariable String id,
-            @Valid @RequestBody FamiliaBombaRequestDto dto) {
-        return service.actualizarFamilia(id, dto);
+            @Valid @RequestBody NodoCatalogoRequestDto dto) {
+        return service.actualizarNodo(id, dto);
     }
 
-    @DeleteMapping("/familias/{id}")
-    public ResponseEntity<Void> eliminarFamilia(@PathVariable String id) {
-        service.eliminarFamilia(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    // ── ModeloBomba ──────────────────────────────────────────────────────────
-
-    @PostMapping("/modelos")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ModeloBomba crearModelo(@Valid @RequestBody ModeloBombaRequestDto dto) {
-        return service.crearModelo(dto);
-    }
-
-    @PutMapping("/modelos/{id}")
-    public ModeloBomba actualizarModelo(
-            @PathVariable String id,
-            @Valid @RequestBody ModeloBombaRequestDto dto) {
-        return service.actualizarModelo(id, dto);
-    }
-
-    @DeleteMapping("/modelos/{id}")
-    public ResponseEntity<Void> eliminarModelo(@PathVariable String id) {
-        service.eliminarModelo(id);
+    @DeleteMapping("/nodos/{id}")
+    public ResponseEntity<Void> eliminarNodo(@PathVariable String id) {
+        service.eliminarNodo(id);
         return ResponseEntity.noContent().build();
     }
 
     // ── Tabla de desempeño (CRUD por fila) ───────────────────────────────────
 
-    @PostMapping("/modelos/{modeloId}/desempeno")
+    @PostMapping("/nodos/{nodoId}/desempeno")
     @ResponseStatus(HttpStatus.CREATED)
     public TablaDesempeno crearFilaDesempeno(
-            @PathVariable String modeloId,
+            @PathVariable String nodoId,
             @RequestBody TablaDesempeno fila) {
-        return service.crearFila(modeloId, fila);
+        return service.crearFila(nodoId, fila);
     }
 
-    @PutMapping("/modelos/{modeloId}/desempeno/{filaId}")
+    @PutMapping("/nodos/{nodoId}/desempeno/{filaId}")
     public TablaDesempeno actualizarFilaDesempeno(
-            @PathVariable String modeloId,
+            @PathVariable String nodoId,
             @PathVariable Integer filaId,
             @RequestBody TablaDesempeno fila) {
         return service.actualizarFila(filaId, fila);
     }
 
-    @DeleteMapping("/modelos/{modeloId}/desempeno/{filaId}")
+    @DeleteMapping("/nodos/{nodoId}/desempeno/{filaId}")
     public ResponseEntity<Void> eliminarFilaDesempeno(
-            @PathVariable String modeloId,
+            @PathVariable String nodoId,
             @PathVariable Integer filaId) {
         service.eliminarFila(filaId);
         return ResponseEntity.noContent().build();
@@ -148,21 +128,21 @@ public class AdminCatalogoController {
 
     /**
      * Importa filas de desempeño desde un CSV multipart.
-     * Las filas existentes del modelo se conservan; las nuevas se acumulan.
+     * Las filas existentes del nodo se conservan; las nuevas se acumulan.
      *
      * <p>Formato del CSV: {@code golpes,cabezal,cabezal_descripcion,caudal_min,caudal_max,presion_max}
      * (encabezado obligatorio, luego una fila por punto de operación).</p>
      *
-     * @param modeloId id del modelo destino
-     * @param archivo  archivo CSV como {@code multipart/form-data} con campo {@code file}
+     * @param nodoId  id del nodo destino
+     * @param archivo archivo CSV como {@code multipart/form-data} con campo {@code file}
      * @return JSON {@code {"filasImportadas": N}}
      */
-    @PostMapping(value = "/modelos/{modeloId}/desempeno/import",
+    @PostMapping(value = "/nodos/{nodoId}/desempeno/import",
                  consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> importarCsv(
-            @PathVariable String modeloId,
+            @PathVariable String nodoId,
             @RequestParam("file") MultipartFile archivo) {
-        int importadas = service.importarCsv(modeloId, archivo);
+        int importadas = service.importarCsv(nodoId, archivo);
         return Map.of("filasImportadas", importadas);
     }
 
@@ -275,6 +255,14 @@ public class AdminCatalogoController {
         return service.actualizarPlantilla(id, dto);
     }
 
+    @PutMapping("/plantillas/{id}/parrafos")
+    public ResponseEntity<Void> actualizarParrafosPlantilla(
+            @PathVariable String id,
+            @RequestBody java.util.List<String> parrafos) {
+        service.actualizarParrafosPlantilla(id, parrafos);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/plantillas/{id}")
     public ResponseEntity<Void> eliminarPlantilla(@PathVariable String id) {
         service.eliminarPlantilla(id);
@@ -326,6 +314,29 @@ public class AdminCatalogoController {
             @PathVariable String id,
             @PathVariable String bloqueId) {
         service.quitarBloqueAPlantilla(id, bloqueId);
+        return ResponseEntity.noContent().build();
+    }
+
+    // ── Opciones del nomenclador ──────────────────────────────────────────────
+
+    @PatchMapping("/opciones-sistema/{id}")
+    public ResponseEntity<Void> patchOpcionSistema(
+            @PathVariable String id,
+            @RequestBody Map<String, Object> cambios) {
+        service.patchOpcionSistema(id, cambios);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/opciones-sistema")
+    public ResponseEntity<Void> crearOpcionSistema(
+            @RequestBody ar.mirbla.cotizador.catalogo.entity.OpcionSistema opcion) {
+        service.crearOpcionSistema(opcion);
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+
+    @DeleteMapping("/opciones-sistema/{id}")
+    public ResponseEntity<Void> eliminarOpcionSistema(@PathVariable String id) {
+        service.eliminarOpcionSistema(id);
         return ResponseEntity.noContent().build();
     }
 }

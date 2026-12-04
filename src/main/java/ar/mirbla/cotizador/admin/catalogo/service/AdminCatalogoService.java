@@ -42,44 +42,44 @@ public class AdminCatalogoService {
     private static final Logger log = LoggerFactory.getLogger(AdminCatalogoService.class);
 
     private final TipoItemRepository tipoItemRepo;
-    private final FamiliaBombaRepository familiaRepo;
-    private final ModeloBombaRepository modeloRepo;
+    private final NodoCatalogoRepository nodoRepo;
     private final TablaDesempenoRepository tablaRepo;
     private final EjeRepository ejeRepo;
     private final ValorEjeRepository valorEjeRepo;
     private final BloqueRepository bloqueRepo;
     private final VarianteBloqueRepository varianteRepo;
     private final PlantillaSistemaRepository plantillaRepo;
-    private final PlantillaFamiliaRepository plantillaFamiliaRepo;
+    private final PlantillaNodoRepository plantillaNodoRepo;
     private final PlantillaEjeRepository plantillaEjeRepo;
     private final PlantillaBloqueRepository plantillaBloqueRepo;
+    private final ar.mirbla.cotizador.catalogo.repository.OpcionSistemaRepository opcionSistemaRepo;
     private final ObjectMapper objectMapper;
 
     public AdminCatalogoService(
             TipoItemRepository tipoItemRepo,
-            FamiliaBombaRepository familiaRepo,
-            ModeloBombaRepository modeloRepo,
+            NodoCatalogoRepository nodoRepo,
             TablaDesempenoRepository tablaRepo,
             EjeRepository ejeRepo,
             ValorEjeRepository valorEjeRepo,
             BloqueRepository bloqueRepo,
             VarianteBloqueRepository varianteRepo,
             PlantillaSistemaRepository plantillaRepo,
-            PlantillaFamiliaRepository plantillaFamiliaRepo,
+            PlantillaNodoRepository plantillaNodoRepo,
             PlantillaEjeRepository plantillaEjeRepo,
             PlantillaBloqueRepository plantillaBloqueRepo,
+            ar.mirbla.cotizador.catalogo.repository.OpcionSistemaRepository opcionSistemaRepo,
             ObjectMapper objectMapper
     ) {
         this.tipoItemRepo = tipoItemRepo;
-        this.familiaRepo = familiaRepo;
-        this.modeloRepo = modeloRepo;
+        this.nodoRepo = nodoRepo;
         this.tablaRepo = tablaRepo;
         this.ejeRepo = ejeRepo;
         this.valorEjeRepo = valorEjeRepo;
         this.bloqueRepo = bloqueRepo;
         this.varianteRepo = varianteRepo;
         this.plantillaRepo = plantillaRepo;
-        this.plantillaFamiliaRepo = plantillaFamiliaRepo;
+        this.plantillaNodoRepo = plantillaNodoRepo;
+        this.opcionSistemaRepo = opcionSistemaRepo;
         this.plantillaEjeRepo = plantillaEjeRepo;
         this.plantillaBloqueRepo = plantillaBloqueRepo;
         this.objectMapper = objectMapper;
@@ -98,6 +98,8 @@ public class AdminCatalogoService {
         TipoItem t = new TipoItem();
         t.setNombre(dto.nombre());
         t.setDescripcion(dto.descripcion());
+        t.setSlug(dto.slug() != null ? dto.slug()
+                : dto.nombre().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", ""));
         return tipoItemRepo.save(t);
     }
 
@@ -115,6 +117,7 @@ public class AdminCatalogoService {
                 .orElseThrow(() -> new NoSuchElementException("TipoItem no encontrado: " + id));
         t.setNombre(dto.nombre());
         t.setDescripcion(dto.descripcion());
+        if (dto.slug() != null) t.setSlug(dto.slug());
         return tipoItemRepo.save(t);
     }
 
@@ -136,113 +139,71 @@ public class AdminCatalogoService {
 
     // ── FamiliaBomba ─────────────────────────────────────────────────────────
 
-    /**
-     * Crea una nueva familia de bomba.
-     *
-     * @param dto datos de la familia
-     * @return entidad persistida
-     */
+    // ── NodoCatalogo ─────────────────────────────────────────────────────────
+
     @Transactional
-    public FamiliaBomba crearFamilia(FamiliaBombaRequestDto dto) {
-        FamiliaBomba f = new FamiliaBomba();
-        aplicarDatosFamilia(f, dto);
-        return familiaRepo.save(f);
+    public NodoCatalogo crearNodo(NodoCatalogoRequestDto dto) {
+        NodoCatalogo n = new NodoCatalogo();
+        aplicarDatosNodo(n, dto);
+        return nodoRepo.save(n);
     }
 
-    /**
-     * Actualiza los datos de una familia de bomba existente.
-     *
-     * @param id  id de la familia
-     * @param dto nuevos datos
-     * @return entidad actualizada
-     * @throws java.util.NoSuchElementException si la familia no existe
-     */
     @Transactional
-    public FamiliaBomba actualizarFamilia(String id, FamiliaBombaRequestDto dto) {
-        FamiliaBomba f = familiaRepo.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("FamiliaBomba no encontrada: " + id));
-        aplicarDatosFamilia(f, dto);
-        return familiaRepo.save(f);
+    public NodoCatalogo actualizarNodo(String id, NodoCatalogoRequestDto dto) {
+        NodoCatalogo n = nodoRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("NodoCatalogo no encontrado: " + id));
+        aplicarDatosNodo(n, dto);
+        return nodoRepo.save(n);
     }
 
-    /**
-     * Desactiva (soft-delete) una familia de bomba.
-     *
-     * @param id id de la familia
-     * @throws ar.mirbla.cotizador.shared.exception.ConflictException si tiene modelos activos
-     */
     @Transactional
-    public void eliminarFamilia(String id) {
-        FamiliaBomba f = familiaRepo.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("FamiliaBomba no encontrada: " + id));
-        if (familiaRepo.tieneModelosActivos(id)) {
-            throw new ConflictException("La familia tiene modelos activos y no puede eliminarse");
+    public void eliminarNodo(String id) {
+        NodoCatalogo n = nodoRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("NodoCatalogo no encontrado: " + id));
+        if (nodoRepo.tieneHijosActivos(id)) {
+            throw new ConflictException("El nodo tiene hijos activos y no puede eliminarse");
         }
-        f.setActivo(false);
-        familiaRepo.save(f);
+        n.setActivo(false);
+        nodoRepo.save(n);
     }
 
-    // ── ModeloBomba ──────────────────────────────────────────────────────────
-
-    /**
-     * Crea un nuevo modelo de bomba.
-     *
-     * @param dto datos del modelo
-     * @return entidad persistida
-     */
-    @Transactional
-    public ModeloBomba crearModelo(ModeloBombaRequestDto dto) {
-        ModeloBomba m = new ModeloBomba();
-        aplicarDatosModelo(m, dto);
-        return modeloRepo.save(m);
+    private void aplicarDatosNodo(NodoCatalogo n, NodoCatalogoRequestDto dto) {
+        n.setId(dto.id());
+        n.setTipoItemId(dto.tipoItemId());
+        n.setPadreId(dto.padreId());
+        n.setNombre(dto.nombre());
+        if (dto.campos() != null) n.setCampos(dto.campos());
     }
 
-    /**
-     * Actualiza los datos de un modelo de bomba existente.
-     *
-     * @param id  id del modelo
-     * @param dto nuevos datos
-     * @return entidad actualizada
-     */
+    // ── Nodo en plantilla ────────────────────────────────────────────────────
+
     @Transactional
-    public ModeloBomba actualizarModelo(String id, ModeloBombaRequestDto dto) {
-        ModeloBomba m = modeloRepo.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("ModeloBomba no encontrado: " + id));
-        aplicarDatosModelo(m, dto);
-        return modeloRepo.save(m);
+    public void agregarNodoAPlantilla(String plantillaId, String nodoId) {
+        plantillaRepo.findById(plantillaId)
+                .orElseThrow(() -> new NoSuchElementException("PlantillaSistema no encontrada: " + plantillaId));
+        nodoRepo.findById(nodoId)
+                .orElseThrow(() -> new NoSuchElementException("NodoCatalogo no encontrado: " + nodoId));
+        PlantillaNodo rel = new PlantillaNodo();
+        rel.setPlantillaId(plantillaId);
+        rel.setNodoId(nodoId);
+        plantillaNodoRepo.save(rel);
     }
 
-    /**
-     * Desactiva (soft-delete) un modelo de bomba.
-     *
-     * @param id id del modelo
-     * @throws ar.mirbla.cotizador.shared.exception.ConflictException si tiene filas de desempeño
-     */
     @Transactional
-    public void eliminarModelo(String id) {
-        ModeloBomba m = modeloRepo.findById(id)
-                .orElseThrow(() -> new NoSuchElementException("ModeloBomba no encontrado: " + id));
-        if (modeloRepo.tieneTablaDesempeno(id)) {
-            throw new ConflictException("El modelo tiene datos de desempeño y no puede eliminarse sin borrarlos primero");
-        }
-        m.setActivo(false);
-        modeloRepo.save(m);
+    public void quitarNodoAPlantilla(String plantillaId, String nodoId) {
+        plantillaNodoRepo.deleteByPlantillaIdAndNodoId(plantillaId, nodoId);
     }
 
     // ── TablaDesempeno ───────────────────────────────────────────────────────
 
     /**
-     * Agrega una fila a la tabla de desempeño de un modelo.
-     *
-     * @param modeloId id del modelo propietario
-     * @param fila     datos de la fila (sin {@code modeloId}, se asigna aquí)
-     * @return fila persistida
+     * Agrega una fila a la tabla de desempeño de un nodo (ex-modelo).
      */
     @Transactional
-    public TablaDesempeno crearFila(String modeloId, TablaDesempeno fila) {
-        modeloRepo.findById(modeloId)
-                .orElseThrow(() -> new NoSuchElementException("ModeloBomba no encontrado: " + modeloId));
-        fila.setModeloId(modeloId);
+    public TablaDesempeno crearFila(String nodoId, TablaDesempeno fila) {
+        nodoRepo.findById(nodoId)
+                .orElseThrow(() -> new NoSuchElementException("NodoCatalogo no encontrado: " + nodoId));
+        fila.setModeloId(nodoId);
         return tablaRepo.save(fila);
     }
 
@@ -289,8 +250,8 @@ public class AdminCatalogoService {
      */
     @Transactional
     public int importarCsv(String modeloId, MultipartFile archivo) {
-        modeloRepo.findById(modeloId)
-                .orElseThrow(() -> new NoSuchElementException("ModeloBomba no encontrado: " + modeloId));
+        nodoRepo.findById(modeloId)
+                .orElseThrow(() -> new NoSuchElementException("NodoCatalogo no encontrado: " + modeloId));
 
         List<TablaDesempeno> filas = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(
@@ -578,31 +539,16 @@ public class AdminCatalogoService {
 
     // ── Relaciones plantilla ─────────────────────────────────────────────────
 
-    /**
-     * Asocia una familia de bomba a una plantilla de sistema.
-     *
-     * @param plantillaId id de la plantilla
-     * @param familiaId   id de la familia
-     */
+    /** @deprecated Usar agregarNodoAPlantilla */
     @Transactional
     public void agregarFamiliaAPlantilla(String plantillaId, String familiaId) {
-        plantillaRepo.findById(plantillaId)
-                .orElseThrow(() -> new NoSuchElementException("PlantillaSistema no encontrada: " + plantillaId));
-        PlantillaFamilia pf = new PlantillaFamilia();
-        pf.setPlantillaId(plantillaId);
-        pf.setFamiliaId(familiaId);
-        plantillaFamiliaRepo.save(pf);
+        agregarNodoAPlantilla(plantillaId, familiaId);
     }
 
-    /**
-     * Quita la asociación entre una familia de bomba y una plantilla de sistema.
-     *
-     * @param plantillaId id de la plantilla
-     * @param familiaId   id de la familia
-     */
+    /** @deprecated Usar quitarNodoAPlantilla */
     @Transactional
     public void quitarFamiliaAPlantilla(String plantillaId, String familiaId) {
-        plantillaFamiliaRepo.deleteById(new PlantillaFamiliaId(plantillaId, familiaId));
+        quitarNodoAPlantilla(plantillaId, familiaId);
     }
 
     /**
@@ -673,26 +619,35 @@ public class AdminCatalogoService {
         }
     }
 
-    private void aplicarDatosFamilia(FamiliaBomba f, FamiliaBombaRequestDto dto) {
-        f.setId(dto.id());
-        if (dto.tipoItemId() != null) f.setTipoItemId(dto.tipoItemId());
-        f.setNombre(dto.nombre());
-        if (dto.parrafoEstandar() != null) f.setParrafoEstandar(dto.parrafoEstandar());
-        if (dto.caracteristicasFijas() != null) f.setCaracteristicasFijas(dto.caracteristicasFijas());
-        if (dto.esquemaPintura() != null) f.setEsquemaPintura(dto.esquemaPintura());
-        if (dto.motorEstandar() != null) f.setMotorEstandar(dto.motorEstandar());
-        if (dto.norma() != null) f.setNorma(dto.norma());
-        if (dto.svgKey() != null) f.setSvgKey(dto.svgKey());
+
+
+    // ── OpcionSistema ─────────────────────────────────────────────────────────
+
+    @Transactional
+    public void patchOpcionSistema(String id, java.util.Map<String, Object> cambios) {
+        var opcion = opcionSistemaRepo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Opcion no encontrada: " + id));
+        if (cambios.containsKey("etiqueta")) opcion.setEtiqueta(String.valueOf(cambios.get("etiqueta")));
+        if (cambios.containsKey("textoPdf")) opcion.setTextoPdf(cambios.get("textoPdf") == null ? null : String.valueOf(cambios.get("textoPdf")));
+        if (cambios.containsKey("valorNumerico")) {
+            Object v = cambios.get("valorNumerico");
+            opcion.setValorNumerico(v == null ? null : Integer.valueOf(v.toString()));
+        }
+        if (cambios.containsKey("activo")) opcion.setActivo(Boolean.TRUE.equals(cambios.get("activo")));
+        opcionSistemaRepo.save(opcion);
     }
 
-    private void aplicarDatosModelo(ModeloBomba m, ModeloBombaRequestDto dto) {
-        m.setId(dto.id());
-        m.setFamiliaId(dto.familiaId());
-        m.setNombre(dto.nombre());
-        m.setAltaPresion(dto.altaPresion());
-        m.setDimensionesMm(dto.dimensionesMm());
-        m.setPesoKg(dto.pesoKg());
-        m.setPotenciaMotorKw(dto.potenciaMotorKw());
+    @Transactional
+    public void crearOpcionSistema(ar.mirbla.cotizador.catalogo.entity.OpcionSistema opcion) {
+        opcionSistemaRepo.save(opcion);
+    }
+
+    @Transactional
+    public void eliminarOpcionSistema(String id) {
+        var opcion = opcionSistemaRepo.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Opcion no encontrada: " + id));
+        opcion.setActivo(false);
+        opcionSistemaRepo.save(opcion);
     }
 
     private void aplicarDatosEje(Eje e, EjeRequestDto dto) {
@@ -710,6 +665,7 @@ public class AdminCatalogoService {
         v.setTextoComercial(dto.textoComercial());
         v.setTextoDraft(dto.textoDraft());
         v.setSubCodigo(dto.subCodigo());
+        v.setCondicion(dto.condicion() != null ? dto.condicion() : new java.util.HashMap<>());
         v.setOrden(dto.orden());
     }
 
@@ -731,6 +687,23 @@ public class AdminCatalogoService {
         v.setFlagNotaImportante(dto.flagNotaImportante());
         v.setFlagDesvio(dto.flagDesvio());
         v.setOrden(dto.orden());
+    }
+
+    @Transactional
+    public void actualizarParrafosPlantilla(String id, java.util.List<String> parrafos) {
+        PlantillaSistema p = plantillaRepo.findById(id)
+                .orElseThrow(() -> new java.util.NoSuchElementException("PlantillaSistema no encontrada: " + id));
+        try {
+            com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+            java.util.Map<String, Object> campos = p.getCamposAdicionales() != null
+                    ? om.readValue(p.getCamposAdicionales(), new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, Object>>() {})
+                    : new java.util.LinkedHashMap<>();
+            campos.put("parrafos", parrafos);
+            p.setCamposAdicionales(om.writeValueAsString(campos));
+        } catch (Exception e) {
+            throw new RuntimeException("Error actualizando parrafos de plantilla", e);
+        }
+        plantillaRepo.save(p);
     }
 
     private void aplicarDatosPlantilla(PlantillaSistema p, PlantillaRequestDto dto) {

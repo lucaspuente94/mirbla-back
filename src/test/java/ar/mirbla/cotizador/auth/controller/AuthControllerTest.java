@@ -72,11 +72,11 @@ class AuthControllerTest extends TestcontainersBase {
                 "/api/v1/auth/login", body, Map.class);
 
         assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(resp.getBody()).containsKey("token");
+        assertThat(resp.getBody()).containsKey("accessToken");
         assertThat(resp.getBody()).containsKey("refreshToken");
-        assertThat(resp.getBody()).containsKey("usuario");
+        assertThat(resp.getBody()).containsKey("email");
 
-        String token = (String) resp.getBody().get("token");
+        String token = (String) resp.getBody().get("accessToken");
         assertThat(token).isNotBlank();
         // El token debe tener 3 partes separadas por punto
         assertThat(token.split("\\.")).hasSize(3);
@@ -119,8 +119,8 @@ class AuthControllerTest extends TestcontainersBase {
                 "/api/v1/auth/refresh", refreshBody, Map.class);
 
         assertThat(refreshResp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(refreshResp.getBody()).containsKey("token");
-        String nuevoToken = (String) refreshResp.getBody().get("token");
+        assertThat(refreshResp.getBody()).containsKey("accessToken");
+        String nuevoToken = (String) refreshResp.getBody().get("accessToken");
         assertThat(nuevoToken).isNotBlank();
     }
 
@@ -163,7 +163,7 @@ class AuthControllerTest extends TestcontainersBase {
         Map<String, String> loginBody = Map.of("email", EMAIL, "password", PASSWORD);
         ResponseEntity<Map> loginResp = restTemplate.postForEntity(
                 "/api/v1/auth/login", loginBody, Map.class);
-        String token = (String) loginResp.getBody().get("token");
+        String token = (String) loginResp.getBody().get("accessToken");
 
         // Llamar endpoint con JWT
         HttpHeaders headers = new HttpHeaders();

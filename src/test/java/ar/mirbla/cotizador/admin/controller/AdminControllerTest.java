@@ -47,7 +47,7 @@ class AdminControllerTest extends TestcontainersBase {
         Map<String, Object> dto = Map.of(
                 "nombre", "Nuevo Usuario",
                 "email", "nuevo@test.com",
-                "rol", "TECNICO"
+                "roles", java.util.List.of("TECNICO")
         );
         ResponseEntity<String> resp = restTemplate.exchange(
                 "/api/v1/admin/usuarios", HttpMethod.POST,
@@ -76,7 +76,7 @@ class AdminControllerTest extends TestcontainersBase {
         Map<String, Object> dto = Map.of(
                 "nombre", "Nuevo Test",
                 "email", email,
-                "rol", "TECNICO"
+                "roles", java.util.List.of("TECNICO")
         );
 
         ResponseEntity<JsonNode> resp = restTemplate.exchange(
@@ -96,7 +96,7 @@ class AdminControllerTest extends TestcontainersBase {
 
         // Crear usuario
         Map<String, Object> dto = Map.of("nombre", "Para Deshabilitar",
-                "email", email, "rol", "TECNICO");
+                "email", email, "roles", java.util.List.of("TECNICO"));
         ResponseEntity<JsonNode> cResp = restTemplate.exchange(
                 "/api/v1/admin/usuarios", HttpMethod.POST,
                 new HttpEntity<>(dto, headers), JsonNode.class);

@@ -3,6 +3,8 @@ package ar.mirbla.cotizador.catalogo.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * Plantilla de ítem del catálogo. Define la estructura técnica de cada tipo de producto:
@@ -46,6 +48,7 @@ public class PlantillaSistema {
     private String formulaIntro;
 
     /** Datos fijos del ítem: {ancho, profundidad, alto, peso, presionSuccionBar}. */
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "campos_adicionales", columnDefinition = "jsonb")
     private String camposAdicionales;
 

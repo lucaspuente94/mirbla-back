@@ -3,13 +3,15 @@ package ar.mirbla.cotizador.catalogo.dto;
 import java.util.List;
 
 /**
- * Árbol completo del catálogo: tipos de ítem con plantillas y familias de bomba.
+ * Árbol completo del catálogo: tipos con plantillas + nodos genéricos del catálogo.
  */
-public record ArbolDto(List<TipoItemDto> tipos) {
+public record ArbolDto(List<TipoItemDto> tipos, List<NodoCatalogoDto> nodos) {
 
-    /**
-     * Tipo de ítem con sus plantillas de sistema.
-     */
+    /** Backward-compat constructor sin nodos (para tests existentes). */
+    public ArbolDto(List<TipoItemDto> tipos) {
+        this(tipos, List.of());
+    }
+
     public record TipoItemDto(
             String id,
             String nombre,

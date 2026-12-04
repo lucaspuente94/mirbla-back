@@ -29,20 +29,24 @@ public class ItemResolver {
     private final Map<String, ValorEjeDto> valoresPorId;
     private final Map<String, BloqueDto> bloquesPorId;
     private final Map<String, FamiliaBombaDto> familiasPorId;
+    /** Mapa plano de todas las opciones del árbol nuevo (P1.SQS, P3.M2.TS6, etc.). */
+    private final Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> opcionesSistemaPorId;
     private final PlaceholderEngine placeholderEngine;
     private final UnidadesConverter unidadesConverter;
 
     /**
      * @param plantilla       plantilla del ítem a resolver
-     * @param ejes            todos los ejes del catálogo
+     * @param ejes            todos los ejes del catálogo (legado)
      * @param bloques         todos los bloques del catálogo
      * @param familias        todas las familias de bomba del catálogo
+     * @param opcionesSistema árbol de opciones del nomenclador (nuevo modelo)
      */
     public ItemResolver(
             PlantillaDto plantilla,
             List<EjeDto> ejes,
             List<BloqueDto> bloques,
-            List<FamiliaBombaDto> familias
+            List<FamiliaBombaDto> familias,
+            List<ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> opcionesSistema
     ) {
         this.plantilla = plantilla;
         this.ejesPorId = ejes.stream().collect(Collectors.toMap(EjeDto::id, e -> e));
@@ -51,8 +55,36 @@ public class ItemResolver {
                 .collect(Collectors.toMap(ValorEjeDto::id, v -> v));
         this.bloquesPorId = bloques.stream().collect(Collectors.toMap(BloqueDto::id, b -> b));
         this.familiasPorId = familias.stream().collect(Collectors.toMap(FamiliaBombaDto::id, f -> f));
+        this.opcionesSistemaPorId = flattenOpciones(opcionesSistema);
         this.placeholderEngine = new PlaceholderEngine();
         this.unidadesConverter = new UnidadesConverter();
+    }
+
+    /** Constructor legado (sin árbol nuevo) — solo para tests existentes. */
+    public ItemResolver(PlantillaDto plantilla, List<EjeDto> ejes, List<BloqueDto> bloques, List<FamiliaBombaDto> familias) {
+        this(plantilla, ejes, bloques, familias, List.of());
+    }
+
+    private static Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> flattenOpciones(
+            List<ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> roots
+    ) {
+        Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> map = new HashMap<>();
+        for (var root : roots) {
+            flattenNode(root, map);
+        }
+        return map;
+    }
+
+    private static void flattenNode(
+            ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto node,
+            Map<String, ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> map
+    ) {
+        map.put(node.id(), node);
+        if (node.hijos() != null) {
+            for (var child : node.hijos()) {
+                flattenNode(child, map);
+            }
+        }
     }
 
     /**
@@ -121,25 +153,17 @@ public class ItemResolver {
             ctx.putAll(camposAdicionales);
         }
 
-        // Ejes: agregar el ValorEjeDto completo + el id local como valor directo
+        // Opciones: soporta formato nuevo "P1.SQS" y legado "ejeId:localId"
         for (Map.Entry<String, String> entry : opciones.entrySet()) {
             String ejeId = entry.getKey();
             String valorId = entry.getValue();
-            // La clave completa es "ejeId:valorLocalId"
-            String valorIdCompleto = valorId.contains(":") ? valorId : ejeId + ":" + valorId;
-            ValorEjeDto valor = valoresPorId.get(valorIdCompleto);
-            if (valor == null) {
-                // Intentar buscar por id local directamente
-                String idLocal = valorId;
-                valor = valoresPorId.get(valorIdCompleto);
-            }
-            // Poner el valor como mapa de propiedades para acceso {eje.campo}
-            if (valor != null) {
-                Map<String, Object> valorMap = valorToMap(valor);
-                ctx.put(ejeId, valorMap);
+            if (isNuevoFormato(valorId)) {
+                var opcion = opcionesSistemaPorId.get(valorId);
+                ctx.put(ejeId, opcion != null ? opcionToMap(opcion) : valorId);
             } else {
-                // Valor no encontrado, poner el id como string
-                ctx.put(ejeId, valorId);
+                String valorIdCompleto = valorId.contains(":") ? valorId : ejeId + ":" + valorId;
+                ValorEjeDto valor = valoresPorId.get(valorIdCompleto);
+                ctx.put(ejeId, valor != null ? valorToMap(valor) : valorId);
             }
         }
 
@@ -225,6 +249,10 @@ public class ItemResolver {
             return null; // bloque excluido
         }
 
+        // Los bloques del catálogo nunca aparecen en el PDF; solo el bloque especial
+        // "familia" (textos generales) y los textoComercial de chips seleccionados lo hacen.
+        boolean activado = false;
+
         List<String> parrafos = variante.parrafos().stream()
                 .map(p -> placeholderEngine.resolverPermisivo(p, ctx))
                 .toList();
@@ -242,35 +270,55 @@ public class ItemResolver {
                 variante.flagAConfirmar(),
                 variante.flagNotaImportante(),
                 variante.flagDesvio(),
-                null
+                null,
+                activado
         );
     }
 
+    @SuppressWarnings("unchecked")
     private BloqueResueltoDto resolverBloqueEspecialFamilia(
             BloqueDto bloque,
             BombaSeleccionadaDto bomba,
             Map<String, Object> ctx
     ) {
-        if (bomba == null) return null;
-        FamiliaBombaDto familia = familiasPorId.get(bomba.familiaId());
-        if (familia == null) return null;
-
-        String codigo = codigoBomba(bomba);
-        String nombreFamilia = familia.nombre().toUpperCase();
-        String tituloBloque = nombreFamilia + (codigo != null && !codigo.isBlank()
-                ? " – MODELO " + codigo : "");
-
-        List<String> parrafos = new ArrayList<>(familia.parrafoEstandar() != null
-                ? familia.parrafoEstandar() : List.of());
-
-        // Bullets: características fijas + esquema de pintura
+        List<String> parrafos = new ArrayList<>();
         List<Map<String, Object>> bullets = new ArrayList<>();
-        if (familia.caracteristicasFijas() != null) {
-            int n = 1;
-            for (String c : familia.caracteristicasFijas()) {
-                bullets.add(Map.of("n", n++, "t", c));
+        String tituloBloque;
+
+        // Parrafos definidos en camposAdicionales de la plantilla (aplica a todos los tipos de ítem)
+        if (plantilla.camposAdicionales() != null) {
+            Object raw = plantilla.camposAdicionales().get("parrafos");
+            if (raw instanceof List<?> lista) {
+                for (Object item : lista) {
+                    if (item instanceof String s && !s.isBlank()) parrafos.add(s);
+                }
             }
         }
+
+        if (bomba != null) {
+            FamiliaBombaDto familia = familiasPorId.get(bomba.familiaId());
+            if (familia == null) return null;
+
+            String codigo = codigoBomba(bomba);
+            String nombreFamilia = familia.nombre().toUpperCase();
+            tituloBloque = nombreFamilia + (codigo != null && !codigo.isBlank()
+                    ? " – MODELO " + codigo : "");
+
+            if (familia.parrafoEstandar() != null) parrafos.addAll(familia.parrafoEstandar());
+            if (familia.motorEstandar() != null && !familia.motorEstandar().isBlank()) {
+                parrafos.add(familia.motorEstandar());
+            }
+            if (familia.caracteristicasFijas() != null) {
+                int n = 1;
+                for (String c : familia.caracteristicasFijas()) {
+                    bullets.add(Map.of("n", n++, "t", c));
+                }
+            }
+        } else {
+            tituloBloque = plantilla.nombre().toUpperCase();
+        }
+
+        if (parrafos.isEmpty() && bullets.isEmpty()) return null;
 
         return new BloqueResueltoDto(
                 bloque.id(),
@@ -278,7 +326,8 @@ public class ItemResolver {
                 true,
                 parrafos,
                 bullets,
-                false, false, false, null
+                false, false, false, null,
+                true
         );
     }
 
@@ -298,8 +347,7 @@ public class ItemResolver {
 
     /**
      * Verifica si la condición es subconjunto de las opciones.
-     * condicion = {"materialLinea": "PP"} matchea si opciones["materialLinea"] == "PP"
-     * o si opciones["materialLinea"] contiene "PP" como suffix después del ":".
+     * Acepta formato nuevo "P1.SQS" (compara por código del nodo) y legado "ejeId:localId".
      */
     private boolean matchea(Map<String, String> condicion, Map<String, String> opciones) {
         if (condicion == null || condicion.isEmpty()) return true;
@@ -307,10 +355,19 @@ public class ItemResolver {
             String ejeId = entry.getKey();
             String valorRequerido = entry.getValue();
             String valorActual = opciones.getOrDefault(ejeId, "");
-            // El valor en opciones puede ser "localId" o "ejeId:localId"
-            String localId = valorActual.contains(":") ? valorActual.substring(valorActual.indexOf(':') + 1) : valorActual;
-            if (!valorRequerido.equals(valorActual) && !valorRequerido.equals(localId)) {
-                return false;
+            if (isNuevoFormato(valorActual)) {
+                // Nuevo formato: comparar por código del nodo
+                var opcion = opcionesSistemaPorId.get(valorActual);
+                if (opcion == null) return false;
+                String requeridoLocal = valorRequerido.contains(":")
+                        ? valorRequerido.substring(valorRequerido.indexOf(':') + 1)
+                        : valorRequerido;
+                if (!requeridoLocal.equals(opcion.codigo())) return false;
+            } else {
+                // Legado: requiere formato completo "ejeId:localId"
+                if (!valorActual.contains(":")) return false;
+                String localId = valorActual.substring(valorActual.indexOf(':') + 1);
+                if (!valorRequerido.equals(valorActual) && !valorRequerido.equals(localId)) return false;
             }
         }
         return true;
@@ -434,6 +491,10 @@ public class ItemResolver {
     private int getIntOpciones(Map<String, String> opciones, String ejeId, int def) {
         String v = opciones.get(ejeId);
         if (v == null) return def;
+        if (isNuevoFormato(v)) {
+            var opcion = opcionesSistemaPorId.get(v);
+            return opcion != null && opcion.valorNumerico() != null ? opcion.valorNumerico() : def;
+        }
         String localId = v.contains(":") ? v.substring(v.indexOf(':') + 1) : v;
         try {
             return Integer.parseInt(localId);
@@ -445,6 +506,10 @@ public class ItemResolver {
     private String getValorCodigo(Map<String, String> opciones, String ejeId, String def) {
         String v = opciones.get(ejeId);
         if (v == null) return def;
+        if (isNuevoFormato(v)) {
+            var opcion = opcionesSistemaPorId.get(v);
+            return opcion != null ? opcion.codigo() : def;
+        }
         String idCompleto = v.contains(":") ? v : ejeId + ":" + v;
         ValorEjeDto valor = valoresPorId.get(idCompleto);
         return valor != null ? valor.codigoCorto() : def;
@@ -453,8 +518,33 @@ public class ItemResolver {
     private int getLitrosTanque(Map<String, String> opciones) {
         String tanqueVal = opciones.get("tanque");
         if (tanqueVal == null) return 1000;
+        if (isNuevoFormato(tanqueVal)) {
+            var opcion = opcionesSistemaPorId.get(tanqueVal);
+            return opcion != null && opcion.valorNumerico() != null ? opcion.valorNumerico() : 1000;
+        }
         String localId = tanqueVal.contains(":") ? tanqueVal.substring(tanqueVal.indexOf(':') + 1) : tanqueVal;
         return extraerLitrosDeTanque("tanque:" + localId);
+    }
+
+    /** Detecta el formato nuevo de opciones (ej. "P1.SQS", "P8.TQ1000.S6"). */
+    private static boolean isNuevoFormato(String valor) {
+        return valor != null && valor.matches("P\\d+\\..*");
+    }
+
+    private Map<String, Object> opcionToMap(ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto o) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("id", o.id());
+        m.put("codigo", o.codigo());
+        m.put("etiqueta", o.etiqueta());
+        m.put("textoComercial", o.textoPdf());
+        m.put("texto", o.textoPdf());
+        m.put("titulo", o.etiqueta());
+        m.put("corto", o.codigo());
+        m.put("codigoCorto", o.codigo());
+        m.put("valorNumerico", o.valorNumerico());
+        m.put("litros", o.valorNumerico());
+        m.put("localId", o.valorNumerico() != null ? String.valueOf(o.valorNumerico()) : o.codigo());
+        return m;
     }
 
     private int extraerLitrosDeTanque(String tanqueId) {

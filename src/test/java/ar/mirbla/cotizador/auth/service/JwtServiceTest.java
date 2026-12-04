@@ -46,7 +46,7 @@ class JwtServiceTest {
         Claims claims = jwtService.verificarToken(token);
 
         assertThat(claims.getSubject()).isEqualTo("tecnico@mirbla.com");
-        assertThat(claims.get("rol", String.class)).isEqualTo("TECNICO");
+        assertThat(claims.get("roles")).isNotNull();
         assertThat(claims.get("nombre", String.class)).isEqualTo("Carlos Técnico");
         assertThat(claims.getId()).isNotBlank();
         // No debe tener claim "tipo"

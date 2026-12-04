@@ -70,10 +70,11 @@ public class ResolucionService {
         List<EjeDto> ejes = catalogoService.getEjes();
         List<BloqueDto> bloques = catalogoService.getBloques();
         List<FamiliaBombaDto> familias = catalogoService.getFamilias();
+        List<ar.mirbla.cotizador.catalogo.dto.OpcionSistemaDto> opcionesSistema = catalogoService.getOpcionesSistema();
 
         log.debug("Resolviendo ítem plantilla={} etiqueta={}", input.plantillaId(), etiqueta);
 
-        ItemResolver resolver = new ItemResolver(plantilla, ejes, bloques, familias);
+        ItemResolver resolver = new ItemResolver(plantilla, ejes, bloques, familias, opcionesSistema);
         return resolver.resolver(input, etiqueta != null ? etiqueta : "");
     }
 }

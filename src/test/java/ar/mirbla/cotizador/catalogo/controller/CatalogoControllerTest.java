@@ -117,7 +117,7 @@ class CatalogoControllerTest extends TestcontainersBase {
         for (JsonNode tipo : tipos) {
             for (JsonNode plantilla : tipo.get("plantillas")) {
                 if ("SQ".equals(plantilla.get("id").asText())) {
-                    JsonNode familias = plantilla.get("familias");
+                    JsonNode familias = plantilla.get("familiasPermitidas");
                     assertThat(familias).isNotNull();
                     assertThat(familias.size()).isGreaterThanOrEqualTo(4);
                     encontroFamilias = true;

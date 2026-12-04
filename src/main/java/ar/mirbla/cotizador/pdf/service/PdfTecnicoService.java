@@ -5,10 +5,10 @@ import ar.mirbla.cotizador.admin.entity.ClienteFinal;
 import ar.mirbla.cotizador.admin.repository.ClienteFinalRepository;
 import ar.mirbla.cotizador.admin.repository.ClienteRepository;
 import ar.mirbla.cotizador.catalogo.entity.Bloque;
-import ar.mirbla.cotizador.catalogo.entity.ModeloBomba;
+import ar.mirbla.cotizador.catalogo.entity.NodoCatalogo;
 import ar.mirbla.cotizador.catalogo.entity.TablaDesempeno;
 import ar.mirbla.cotizador.catalogo.repository.BloqueRepository;
-import ar.mirbla.cotizador.catalogo.repository.ModeloBombaRepository;
+import ar.mirbla.cotizador.catalogo.repository.NodoCatalogoRepository;
 import ar.mirbla.cotizador.catalogo.repository.TablaDesempenoRepository;
 import ar.mirbla.cotizador.cotizacion.entity.*;
 import ar.mirbla.cotizador.cotizacion.repository.*;
@@ -70,7 +70,7 @@ public class PdfTecnicoService {
     private final SpringTemplateEngine templateEngine;
     private final ObjectMapper objectMapper;
     private final IntroService introService;
-    private final ModeloBombaRepository modeloBombaRepo;
+    private final NodoCatalogoRepository nodoCatalogoRepo;
     private final TablaDesempenoRepository tablaDesempenoRepo;
 
     public PdfTecnicoService(
@@ -86,7 +86,7 @@ public class PdfTecnicoService {
             SpringTemplateEngine templateEngine,
             ObjectMapper objectMapper,
             IntroService introService,
-            ModeloBombaRepository modeloBombaRepo,
+            NodoCatalogoRepository nodoCatalogoRepo,
             TablaDesempenoRepository tablaDesempenoRepo) {
         this.cotizacionRepo = cotizacionRepo;
         this.itemRepo = itemRepo;
@@ -100,7 +100,7 @@ public class PdfTecnicoService {
         this.templateEngine = templateEngine;
         this.objectMapper = objectMapper;
         this.introService = introService;
-        this.modeloBombaRepo = modeloBombaRepo;
+        this.nodoCatalogoRepo = nodoCatalogoRepo;
         this.tablaDesempenoRepo = tablaDesempenoRepo;
     }
 
@@ -242,8 +242,8 @@ public class PdfTecnicoService {
                 .orElse(null);
         if (fila == null) return null;
 
-        String nombreModelo = modeloBombaRepo.findById(item.getBombaModeloId())
-                .map(ModeloBomba::getNombre)
+        String nombreModelo = nodoCatalogoRepo.findById(item.getBombaModeloId())
+                .map(NodoCatalogo::getNombre)
                 .orElse(item.getBombaModeloId());
 
         String cabezalDesc = fila.getCabezalDescripcion() != null

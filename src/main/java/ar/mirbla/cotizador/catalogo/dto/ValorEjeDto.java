@@ -11,5 +11,6 @@ public record ValorEjeDto(
         String textoComercial,
         boolean textoDraft,
         String subCodigo,
+        java.util.Map<String, String> condicion,
         int orden
 ) {}

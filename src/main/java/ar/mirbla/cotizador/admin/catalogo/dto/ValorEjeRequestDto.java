@@ -11,5 +11,6 @@ public record ValorEjeRequestDto(
         String textoComercial,
         boolean textoDraft,
         String subCodigo,
+        java.util.Map<String, String> condicion,
         short orden
 ) {}

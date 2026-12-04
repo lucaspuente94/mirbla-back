@@ -3,6 +3,9 @@ package ar.mirbla.cotizador.catalogo.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import java.util.Map;
 
 /**
  * Valor posible de un eje de variación.
@@ -38,6 +41,11 @@ public class ValorEje {
 
     @Column(nullable = false)
     private short orden = 0;
+
+    /** Condición de visibilidad: {"ejeId": "valorEjeId"}. Vacío = siempre visible. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb", nullable = false)
+    private Map<String, String> condicion = new java.util.HashMap<>();
 
     @Column(nullable = false)
     private boolean activo = true;
