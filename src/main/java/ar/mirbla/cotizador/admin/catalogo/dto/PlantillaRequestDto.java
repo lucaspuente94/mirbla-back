@@ -10,11 +10,11 @@ public record PlantillaRequestDto(
         @NotNull Integer tipoItemId,
         @NotBlank String nombre,
         String descripcion,
-        boolean requiereBomba,
+        Boolean requiereBomba,
         String svgKey,
         String formulaTitulo,
         String formulaCodigoConfig,
         String formulaIntro,
         String camposAdicionales,
-        boolean soportaEquipos
+        Boolean soportaEquipos
 ) {}

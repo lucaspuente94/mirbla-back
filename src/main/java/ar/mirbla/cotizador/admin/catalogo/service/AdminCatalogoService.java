@@ -678,12 +678,13 @@ public class AdminCatalogoService {
         p.setTipoItemId(dto.tipoItemId());
         p.setNombre(dto.nombre());
         p.setDescripcion(dto.descripcion());
-        p.setRequiereBomba(dto.requiereBomba());
-        p.setSvgKey(dto.svgKey());
-        p.setFormulaTitulo(dto.formulaTitulo());
-        p.setFormulaCodigoConfig(dto.formulaCodigoConfig());
-        p.setFormulaIntro(dto.formulaIntro());
-        p.setCamposAdicionales(dto.camposAdicionales());
-        p.setSoportaEquipos(dto.soportaEquipos());
+        // La pantalla de Productos solo manda nombre y descripción: lo que no viene se conserva.
+        if (dto.requiereBomba() != null) p.setRequiereBomba(dto.requiereBomba());
+        if (dto.svgKey() != null) p.setSvgKey(dto.svgKey());
+        if (dto.formulaTitulo() != null) p.setFormulaTitulo(dto.formulaTitulo());
+        if (dto.formulaCodigoConfig() != null) p.setFormulaCodigoConfig(dto.formulaCodigoConfig());
+        if (dto.formulaIntro() != null) p.setFormulaIntro(dto.formulaIntro());
+        if (dto.camposAdicionales() != null) p.setCamposAdicionales(dto.camposAdicionales());
+        if (dto.soportaEquipos() != null) p.setSoportaEquipos(dto.soportaEquipos());
     }
 }
