@@ -3,392 +3,183 @@
 <head>
   <meta charset="UTF-8"/>
   <style>
-    /* TODO: reemplazar con IBM Plex Sans/Mono en producción cuando las fuentes estén disponibles */
+    /* Mismo documento que la vista previa del asistente (PdfDocument.vue y FlowBlock.vue): medidas en px a 96 dpi. */
     @page {
       size: A4;
-      margin: 20mm 20mm 25mm 20mm;
+      margin: 80px 52px 62px 52px;
+      @top-center { content: element(cabecera); vertical-align: top; }
+      @bottom-center { content: element(pie); vertical-align: bottom; }
     }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: Arial, sans-serif;
-      color: #1B2435;
-      background: #FAF8F5;
-      font-size: 10pt;
-      line-height: 1.5;
+    @page portada {
       margin: 0;
-      padding: 0;
+      @top-center { content: none; }
+      @bottom-center { content: none; }
     }
 
-    .encabezado {
-      margin-bottom: 18pt;
-      border-bottom: 1pt solid #1B2435;
-      padding-bottom: 10pt;
-    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 0; font-family: 'IBM Plex Sans', Arial, sans-serif; font-size: 11.5px; line-height: 1.55; color: #232B3B; }
+    p { margin: 0; }
+    strong { font-weight: 700; }
 
-    .encabezado p {
-      margin: 2pt 0;
-    }
+    .portada { page: portada; page-break-after: always; }
+    .portada img { display: block; width: 210mm; height: 296.9mm; }
 
-    .rotulo {
-      font-weight: bold;
-      color: #C0392B;
-    }
+    .cabecera { position: running(cabecera); }
+    .c-topbar { height: 5px; margin: 0 -52px; background-image: linear-gradient(to right, #C0392B 0%, #E05A1E 55%, #D4930A 100%); }
+    .c-header { width: 100%; border-collapse: collapse; margin: 18px 0 14px; }
+    .c-header td { padding: 0; vertical-align: middle; }
+    .c-logo-pill { display: inline-block; background: #1e293b; border-radius: 4px; padding: 4px 10px; vertical-align: middle; }
+    .c-logo-pill img { display: block; height: 18px; }
+    .c-logo-sub { font-size: 8.5px; color: #9AA1B0; letter-spacing: 0.04em; margin-left: 8px; vertical-align: middle; }
+    .c-header-right { text-align: right; }
+    .c-doc-type { font-size: 9px; font-weight: 700; color: #C0392B; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px; }
+    .c-date { font-size: 11px; color: #6B7385; font-weight: 500; }
+    .c-hr { height: 1px; background-image: linear-gradient(to right, #C0392B 0%, #E05A1E 25%, #E2E5EB 100%); }
 
-    .intro {
-      margin-bottom: 14pt;
-    }
+    .pie { position: running(pie); margin: 0 -52px; padding: 10px 52px; border-top: 1px solid #E2E5EB; background: #F7F8FA; }
+    .pie table { width: 100%; border-collapse: collapse; }
+    .pie td { padding: 0; vertical-align: middle; font-size: 8.5px; line-height: 1.3; color: #9AA1B0; }
+    .cf-right { text-align: right; }
+    .cf-brand { font-size: 13px; font-weight: 700; color: #C0392B; letter-spacing: -0.01em; }
+    .cf-page:before { content: "Página " counter(page) " de " counter(pages); }
 
-    .seccion-titulo {
-      font-size: 10pt;
-      font-weight: bold;
-      text-transform: uppercase;
-      letter-spacing: 0.5pt;
-      color: #1B2435;
-      margin-top: 16pt;
-      margin-bottom: 6pt;
-      border-bottom: 0.5pt solid #ccc;
-      padding-bottom: 2pt;
-    }
+    .recipient { margin-bottom: 16px; }
+    .r-company { font-size: 12.5px; margin-bottom: 5px; }
+    .r-refs { font-size: 11.5px; color: #4A5265; text-align: right; margin-bottom: 5px; }
+    .r-refs div { margin-bottom: 2px; }
+    .r-proyecto { font-size: 11.5px; color: #4A5265; margin-bottom: 4px; }
+    .r-atte { font-size: 12.5px; }
 
-    .item-titulo {
-      font-size: 11pt;
-      font-weight: bold;
-      text-transform: uppercase;
-      margin-top: 20pt;
-      margin-bottom: 6pt;
-      border-bottom: 1pt solid #1B2435;
-      padding-bottom: 3pt;
-      page-break-after: avoid;
-    }
+    .intro { margin-bottom: 14px; }
+    .intro-sal { font-size: 12px; margin-bottom: 5px; }
+    .intro-txt { color: #4A5265; line-height: 1.7; text-indent: 28px; }
 
-    .bloque-titulo {
-      font-weight: bold;
-      margin-top: 10pt;
-      margin-bottom: 4pt;
-      page-break-after: avoid;
-    }
+    .sec { margin-bottom: 10px; page-break-after: avoid; }
+    .sec-title { display: inline-block; white-space: nowrap; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1.5px solid #232B3B; padding-bottom: 3px; }
 
-    .bloque {
-      page-break-inside: avoid;
-      margin-bottom: 8pt;
-    }
+    .fila { position: relative; padding-left: 19px; color: #353D50; page-break-inside: avoid; }
+    .fila .marca { position: absolute; left: 0; top: 0; color: #C0392B; font-weight: 700; }
+    .cond-row { margin-bottom: 4px; }
+    .cond-obs { color: #6B7385; font-style: italic; }
+    .comp-row { margin-bottom: 3px; }
+    .comp-row--n2 { margin-left: 14px; font-size: 11px; color: #4A5265; }
+    .comp-row--n3 { margin-left: 28px; font-size: 11px; color: #4A5265; }
+    .comp-row--n3 .marca { color: #9AA1B0; font-weight: 400; }
+    /* La fuente no trae el círculo hueco de segundo nivel: se dibuja. */
+    .comp-row--n2 .marca { top: 6px; width: 5px; height: 5px; border: 1px solid #9AA1B0; border-radius: 50%; }
 
-    p {
-      margin: 3pt 0;
-    }
+    .parrafo { color: #4A5265; line-height: 1.65; margin-bottom: 8px; }
+    .parrafo--puente { font-style: italic; }
+    .parrafo--detalle { color: #374151; border-left: 2px solid #94A3B8; padding-left: 8px; }
+    .detalle-rotulo { color: #64748B; }
+    .parrafo--importante { border: 1.5px solid #C0392B; background: #FDF4F2; color: #232B3B; padding: 8px 10px; border-radius: 3px; font-weight: 600; }
 
-    ul {
-      margin: 2pt 0 4pt 0;
-      padding: 0;
-      list-style: none;
-    }
+    .item-title { font-size: 12.5px; font-weight: 700; color: #151b28; text-transform: uppercase; letter-spacing: 0.02em; border-bottom: 1px solid #E2E5EB; padding-top: 14px; padding-bottom: 4px; margin-bottom: 8px; page-break-after: avoid; }
+    .item-codigo { font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: #9AA1B0; text-transform: none; letter-spacing: 0.04em; margin-top: 3px; font-weight: 500; }
+    .kv { color: #353D50; line-height: 1.6; margin-bottom: 5px; }
 
-    .bullet-1 {
-      margin-left: 10pt;
-      padding-left: 8pt;
-      position: relative;
-    }
+    .bloque-title { font-weight: 700; text-decoration: underline; margin-top: 8px; margin-bottom: 5px; page-break-after: avoid; }
+    .bloque-title--importante { color: #C0392B; }
+    .confirmar { text-decoration: none; text-transform: uppercase; font-weight: 500; font-size: 7.6px; color: #9AA1B0; letter-spacing: 0.06em; margin-left: 6px; }
 
-    .bullet-1::before {
-      content: "•";
-      position: absolute;
-      left: 0;
-    }
+    .nota { position: relative; padding-left: 24px; font-size: 11px; color: #353D50; line-height: 1.6; margin-bottom: 4px; page-break-inside: avoid; }
+    .nota-num { position: absolute; left: 0; top: 0; font-weight: 600; }
+    .nota-desvio { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #A0720C; background: #FDF3DC; border: 1px solid #E8D5A8; padding: 0 5px; border-radius: 2px; margin-right: 6px; }
 
-    .bullet-2 {
-      margin-left: 20pt;
-      padding-left: 8pt;
-      position: relative;
-    }
-
-    .bullet-2::before {
-      content: "–";
-      position: absolute;
-      left: 0;
-    }
-
-    .bullet-3 {
-      margin-left: 30pt;
-      padding-left: 8pt;
-      position: relative;
-    }
-
-    .bullet-3::before {
-      content: "○";
-      position: absolute;
-      left: 0;
-    }
-
-    .detalle-puntual {
-      font-style: italic;
-      color: #555;
-      margin-top: 4pt;
-      margin-bottom: 4pt;
-    }
-
-    .nota-lista {
-      margin-top: 4pt;
-    }
-
-    .nota-item {
-      margin-bottom: 6pt;
-    }
-
-    .nota-desvio {
-      border-left: 2pt solid #C0392B;
-      padding-left: 6pt;
-    }
-
-    .garantia {
-      margin-top: 14pt;
-      border-top: 0.5pt solid #ccc;
-      padding-top: 8pt;
-    }
-
-    .garantia-titulo {
-      font-weight: bold;
-      text-transform: uppercase;
-      font-size: 9pt;
-      margin-bottom: 4pt;
-    }
-
-    .footer {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      font-size: 7.5pt;
-      color: #888;
-      border-top: 0.5pt solid #ccc;
-      padding-top: 3pt;
-      text-align: center;
-    }
-
-    .cantidad-badge {
-      font-size: 9pt;
-      color: #555;
-      margin-left: 6pt;
-    }
-
-    .item-tag {
-      font-size: 9pt;
-      color: #555;
-      margin-bottom: 4pt;
-    }
-
-    .item-codigo {
-      font-family: monospace;
-      font-size: 0.75em;
-      color: #555;
-      margin: 2px 0 8px 0;
-    }
-
-    .bomba-tabla {
-      border-collapse: collapse;
-      width: 100%;
-      margin-bottom: 8pt;
-      font-size: 9pt;
-    }
-
-    .bomba-tabla th, .bomba-tabla td {
-      border: 0.5pt solid #ccc;
-      padding: 3pt 6pt;
-      text-align: left;
-    }
-
-    .bomba-tabla th {
-      background: #f0f0f0;
-      font-weight: bold;
-    }
-
-    .flag-confirmar {
-      font-variant: small-caps;
-      color: #888;
-      font-size: 0.8em;
-      display: block;
-      margin-top: 4px;
-    }
-
-    .intro-parrafo {
-      margin-bottom: 10pt;
-    }
-
-    .condiciones-bloque {
-      margin-bottom: 12pt;
-    }
-
-    .condiciones-titulo {
-      font-weight: bold;
-      margin-bottom: 4pt;
-    }
-
-    .condiciones-lista {
-      margin: 0;
-      padding: 0 0 0 16pt;
-      list-style: disc;
-    }
-
-    .condiciones-lista li {
-      margin-bottom: 2pt;
-    }
-
-    .texto-puente {
-      margin-bottom: 12pt;
-      font-style: italic;
-    }
+    .garantia { margin-top: 16px; padding-top: 12px; border-top: 1px solid #E2E5EB; font-size: 10.5px; color: #6B7385; line-height: 1.7; page-break-inside: avoid; }
+    .garantia strong { color: #232B3B; }
+    .garantia em { font-style: italic; }
   </style>
 </head>
 <body>
 
-  <!-- Footer fijo en todas las páginas -->
-  <div class="footer" th:text="${footer}"></div>
-
-  <!-- Encabezado de la oferta -->
-  <div class="encabezado">
-    <p>
-      <span class="rotulo">Ref. Int.:</span>
-      <span th:text="${cotizacion.referenciaInterna}"></span>
-      <span th:if="${cotizacion.revision > 1}">
-        &#160;&#160;
-        <span class="rotulo">Rev.</span>
-        <span th:text="${cotizacion.revision}"></span>
-      </span>
-    </p>
-    <p th:if="${cotizacion.prNumero != null and !cotizacion.prNumero.isEmpty()}">
-      <span class="rotulo">P.R.:</span>
-      <span th:text="${cotizacion.prNumero}"></span>
-    </p>
-    <p>
-      <span class="rotulo">Señores:</span>
-      <span th:text="${clienteNombre}"></span>
-      <span th:if="${clienteFinalNombre != null}">
-        &#160;/&#160;<span th:text="${clienteFinalNombre}"></span>
-      </span>
-    </p>
-    <p th:if="${cotizacion.contacto != null}">
-      <span class="rotulo">Atte.:</span>
-      <span th:text="${cotizacion.contacto}"></span>
-    </p>
-    <p th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">
-      <span class="rotulo">Proyecto:</span>
-      <span th:text="${cotizacion.proyecto}"></span>
-    </p>
-    <p>
-      <span class="rotulo">Fecha:</span>
-      <span th:text="${fechaDisplay}"></span>
-      <span th:if="${cotizacion.ciudad != null and !cotizacion.ciudad.isEmpty()}">
-        &#160;&#8212;&#160;<span th:text="${cotizacion.ciudad}"></span>
-      </span>
-    </p>
-    <p th:if="${'budget'.equals(cotizacion.tipoPropuesta)}">
-      <span class="rotulo">Tipo:</span> OFERTA BUDGETARIA (no vinculante)
-    </p>
-  </div>
-
-  <!-- Saludo -->
-  <div class="intro">
-    <p>De nuestra consideración:</p>
-  </div>
-
-  <!-- Intro generada por IntroService (variable "intro" inyectada en el contexto) -->
-  <p th:if="${intro}" class="intro-parrafo" th:text="${intro}"/>
-  <!-- Fallback si intro no fue inyectada (compatibilidad hacia atrás) -->
-  <div th:if="${intro == null or intro.isEmpty()}" class="intro">
-    <p>Atento a lo solicitado, tenemos el agrado de dirigirnos a Uds. con el motivo de cotizarles nuestra mejor propuesta técnico-comercial por los siguientes componentes.</p>
-  </div>
-
-  <!-- Condiciones de operación (si existen en el contexto) -->
-  <div th:if="${condiciones != null and not #lists.isEmpty(condiciones)}" class="condiciones-bloque">
-    <p class="condiciones-titulo">Condiciones de operación:</p>
-    <ul class="condiciones-lista">
-      <li th:each="cond : ${condiciones}" th:text="${cond}"/>
-    </ul>
-  </div>
-
-  <!-- Texto puente generado por IntroService -->
-  <p th:if="${textoPuente}" class="texto-puente" th:text="${textoPuente}"/>
-
-  <!-- Ítems -->
-  <div th:each="item : ${items}">
-    <div class="item-titulo">
-      <span th:text="${item.etiqueta + ' — ' + item.titulo}"></span>
-      <span class="cantidad-badge" th:if="${item.cantidad > 1}" th:text="'(' + item.cantidad + ' unidades)'"></span>
-    </div>
-
-    <p th:if="${item.codigoConfiguracion != null and !item.codigoConfiguracion.isEmpty()}"
-       class="item-codigo" th:text="${item.codigoConfiguracion}"></p>
-
-    <p class="item-tag" th:if="${item.tag != null and !item.tag.isEmpty()}">
-      <span class="rotulo">TAG:</span> <span th:text="${item.tag}"></span>
-    </p>
-
-    <p th:if="${item.intro != null and !item.intro.isEmpty()}" th:text="${item.intro}"></p>
-
-    <!-- Tabla de características de bomba -->
-    <table th:if="${item.bomba != null}" class="bomba-tabla">
+  <div class="cabecera">
+    <div class="c-topbar"></div>
+    <table class="c-header">
       <tr>
-        <th>Modelo</th>
-        <th>Golpes/min</th>
-        <th>Cabezal</th>
-        <th>Caudal mín (l/h)</th>
-        <th>Caudal máx (l/h)</th>
-        <th>Presión máx (bar)</th>
-      </tr>
-      <tr>
-        <td th:text="${item.bomba.nombre()}"></td>
-        <td th:text="${item.bomba.golpes()}"></td>
-        <td th:text="${item.bomba.cabezal() + ' — ' + item.bomba.cabezalDescripcion()}"></td>
-        <td th:text="${item.bomba.caudalMinLh()}"></td>
-        <td th:text="${item.bomba.caudalMaxLh()}"></td>
-        <td th:text="${item.bomba.presionMaxBar()}"></td>
+        <td><span class="c-logo-pill"><img alt="Mirbla" src="data:image/png;base64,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"/></span><span class="c-logo-sub">ingeniería en dosificación</span></td>
+        <td class="c-header-right"><div class="c-date" th:text="${fechaTexto}"></div></td>
       </tr>
     </table>
+    <div class="c-hr"></div>
+  </div>
 
-    <!-- Bloques del ítem -->
-    <div th:each="bloque : ${item.bloques}" th:if="${bloque.incluido}" class="bloque">
-      <div class="bloque-titulo">
-        <span th:text="${bloque.titulo}"></span>
+  <div class="pie">
+    <table>
+      <tr>
+        <td>
+          <div>Parque Industrial Morón · Valentín Gómez 151 · (B1706FMA) Haedo · Bs. As. Argentina</div>
+          <div>54 11 4629 0606/2669 · info@mirbla-sa.com.ar</div>
+        </td>
+        <td class="cf-right">
+          <div class="cf-brand">Mirbla</div>
+          <div>mirbla-sa.com.ar</div>
+          <div class="cf-page"></div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="portada"><img alt="" th:src="${portada}"/></div>
+
+  <div class="recipient">
+    <p class="r-company">Señores: <strong th:text="${cliente.isEmpty() ? '—' : cliente}"></strong></p>
+    <div class="r-refs">
+      <div>Ref. Int.: <strong th:text="${referencia + ' – OFERTA TÉCNICA'}"></strong></div>
+      <div th:if="${cotizacion.prNumero != null and !cotizacion.prNumero.isEmpty()}">PR: <strong th:text="${cotizacion.prNumero}"></strong></div>
+    </div>
+    <p class="r-proyecto" th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">Proyecto: <strong th:text="${cotizacion.proyecto}"></strong></p>
+    <p class="r-atte" th:text="${'Atte.: ' + (cotizacion.contacto != null and !cotizacion.contacto.isEmpty() ? cotizacion.contacto : '—')}"></p>
+  </div>
+
+  <div class="intro">
+    <p class="intro-sal">De nuestra consideración:</p>
+    <p class="intro-txt" th:text="${intro}"></p>
+  </div>
+
+  <th:block th:if="${!cotizacion.condiciones.isEmpty()}">
+    <div class="sec"><span class="sec-title">Condiciones de operación</span></div>
+    <div class="fila cond-row" th:each="cond : ${cotizacion.condiciones}">
+      <span class="marca">•</span><strong th:text="${cond['parametro'] + ':'}"></strong>
+      <span th:text="${cond['valorTexto']}"></span><span class="cond-obs" th:if="${cond['observacion'] != null and !#strings.isEmpty(cond['observacion'])}" th:text="${' (' + cond['observacion'] + ')'}"></span>
+    </div>
+  </th:block>
+
+  <p class="parrafo parrafo--puente" th:if="${textoPuente != null and !textoPuente.isEmpty()}" th:text="${textoPuente}"></p>
+
+  <th:block th:each="item : ${items}">
+    <div class="item-title">
+      <div th:text="${'ITEM ' + item.etiqueta() + (item.titulo().isEmpty() ? '' : ' – ' + item.titulo())}"></div>
+      <div class="item-codigo" th:if="${item.codigoConfiguracion() != null and !item.codigoConfiguracion().isEmpty()}" th:text="${item.codigoConfiguracion()}"></div>
+    </div>
+
+    <p class="kv" th:if="${item.tag() != null and !item.tag().isEmpty()}"><strong>TAG:</strong> <span th:text="${item.tag()}"></span></p>
+    <p class="parrafo" th:if="${item.intro() != null and !item.intro().isEmpty()}"><th:block th:each="s : ${enfasis.tramos(item.intro())}"><strong th:if="${s.negrita()}" th:text="${s.texto()}"></strong><span th:unless="${s.negrita()}" th:text="${s.texto()}"></span></th:block></p>
+
+    <th:block th:each="bloque : ${item.bloques()}" th:if="${bloque.incluido()}">
+      <div class="bloque-title" th:classappend="${bloque.flagImportante()} ? 'bloque-title--importante'">
+        <span th:text="${bloque.titulo()}"></span><span class="confirmar" th:if="${bloque.flagConfirmar()}">A confirmar en ingeniería de detalle</span>
       </div>
+      <p class="parrafo" th:each="parrafo : ${bloque.parrafos()}" th:classappend="${bloque.flagImportante()} ? 'parrafo--importante'"><th:block th:each="s : ${enfasis.tramos(parrafo)}"><strong th:if="${s.negrita()}" th:text="${s.texto()}"></strong><span th:unless="${s.negrita()}" th:text="${s.texto()}"></span></th:block></p>
+      <div class="fila comp-row" th:each="bullet : ${bloque.bullets()}" th:classappend="${'comp-row--n' + bullet.nivel()}">
+        <span class="marca" th:text="${bullet.nivel() == 1 ? '•' : (bullet.nivel() == 3 ? '-' : '')}"></span><th:block th:each="s : ${enfasis.conRotulo(bullet.texto())}"><strong th:if="${s.negrita()}" th:text="${s.texto()}"></strong><span th:unless="${s.negrita()}" th:text="${s.texto()}"></span></th:block><span class="confirmar" th:if="${bullet.confirmar()}">A confirmar en ingeniería de detalle</span>
+      </div>
+      <p class="parrafo parrafo--detalle" th:if="${bloque.detallePuntual() != null and !bloque.detallePuntual().isEmpty()}"><strong class="detalle-rotulo">Aclaración: </strong><th:block th:each="s : ${enfasis.tramos(bloque.detallePuntual())}"><strong th:if="${s.negrita()}" th:text="${s.texto()}"></strong><span th:unless="${s.negrita()}" th:text="${s.texto()}"></span></th:block></p>
+    </th:block>
 
-      <p th:each="parrafo : ${bloque.parrafos}" th:text="${parrafo}"></p>
+    <p class="kv" th:if="${item.cantidad() > 1}"><strong>Cantidad:</strong> <span th:text="${item.cantidad() + ' unidades'}"></span></p>
+    <p class="parrafo parrafo--detalle" th:if="${item.detallePuntual() != null and !item.detallePuntual().isEmpty()}"><strong class="detalle-rotulo">Aclaración: </strong><th:block th:each="s : ${enfasis.tramos(item.detallePuntual())}"><strong th:if="${s.negrita()}" th:text="${s.texto()}"></strong><span th:unless="${s.negrita()}" th:text="${s.texto()}"></span></th:block></p>
+  </th:block>
 
-      <ul th:if="${!bloque.bullets.isEmpty()}">
-        <li th:each="bullet : ${bloque.bullets}"
-            th:classappend="${'bullet-' + bullet.nivel()}"
-            th:text="${bullet.texto()}"></li>
-      </ul>
-
-      <p th:if="${bloque.detallePuntual != null and !bloque.detallePuntual.isEmpty()}"
-         class="detalle-puntual"
-         th:text="${'Aclaración: ' + bloque.detallePuntual}"></p>
-
-      <span th:if="${bloque.flagConfirmar}" class="flag-confirmar">A confirmar en ingeniería de detalle</span>
+  <th:block th:if="${!notas.isEmpty()}">
+    <div class="sec"><span class="sec-title" th:text="${hayDesvios ? 'Notas aclaratorias y desvíos' : 'Notas aclaratorias'}"></span></div>
+    <div class="nota" th:each="nota, stat : ${notas}">
+      <span class="nota-num" th:text="${stat.count + ')'}"></span><span class="nota-desvio" th:if="${'desvio'.equals(nota.tipo)}">Desvío</span><th:block th:each="s : ${enfasis.tramos(nota.texto)}"><strong th:if="${s.negrita()}" th:text="${s.texto()}"></strong><span th:unless="${s.negrita()}" th:text="${s.texto()}"></span></th:block>
     </div>
+  </th:block>
 
-    <!-- Detalle puntual del ítem (nivel ítem, no bloque) -->
-    <p th:if="${item.detallePuntual != null and !item.detallePuntual.isEmpty()}"
-       class="detalle-puntual"
-       th:text="${'Nota: ' + item.detallePuntual}"></p>
-  </div>
-
-  <!-- Notas aclaratorias -->
-  <div th:if="${!notas.isEmpty()}" class="nota-lista">
-    <div class="seccion-titulo"
-         th:text="${hayDesvios ? 'NOTAS ACLARATORIAS Y DESVÍOS' : 'NOTAS ACLARATORIAS'}"></div>
-    <div th:each="nota, stat : ${notas}" class="nota-item"
-         th:classappend="${'desvio'.equals(nota.tipo) ? ' nota-desvio' : ''}">
-      <span th:text="${stat.index + 1 + '. ' + nota.texto}"></span>
-    </div>
-  </div>
-
-  <!-- Garantía técnica -->
   <div class="garantia" th:if="${garantia != null}">
-    <div class="garantia-titulo">GARANTÍA</div>
-    <p th:text="${garantia}"></p>
+    <strong>Garantía técnica:</strong> <em th:text="${garantia}"></em>
   </div>
 
 </body>

@@ -5,11 +5,7 @@ import ar.mirbla.cotizador.admin.entity.ClienteFinal;
 import ar.mirbla.cotizador.admin.repository.ClienteFinalRepository;
 import ar.mirbla.cotizador.admin.repository.ClienteRepository;
 import ar.mirbla.cotizador.catalogo.entity.Bloque;
-import ar.mirbla.cotizador.catalogo.entity.NodoCatalogo;
-import ar.mirbla.cotizador.catalogo.entity.TablaDesempeno;
 import ar.mirbla.cotizador.catalogo.repository.BloqueRepository;
-import ar.mirbla.cotizador.catalogo.repository.NodoCatalogoRepository;
-import ar.mirbla.cotizador.catalogo.repository.TablaDesempenoRepository;
 import ar.mirbla.cotizador.cotizacion.entity.*;
 import ar.mirbla.cotizador.cotizacion.repository.*;
 import ar.mirbla.cotizador.cotizacion.service.IntroService;
@@ -18,6 +14,7 @@ import ar.mirbla.cotizador.pdf.dto.ItemPdfDto;
 import ar.mirbla.cotizador.pdf.dto.UrlFirmadaDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +24,8 @@ import org.thymeleaf.context.Context;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDate;
@@ -55,7 +54,9 @@ import java.util.stream.Collectors;
 public class PdfTecnicoService {
 
     private static final Logger log = LoggerFactory.getLogger(PdfTecnicoService.class);
-    private static final DateTimeFormatter FECHA_DISPLAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter FECHA_LARGA =
+            DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", Locale.forLanguageTag("es-AR"));
+    private static final TextoEnfatizado ENFASIS = new TextoEnfatizado();
     private static final DateTimeFormatter FECHA_ARCHIVO = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final CotizacionRepository cotizacionRepo;
@@ -70,8 +71,7 @@ public class PdfTecnicoService {
     private final SpringTemplateEngine templateEngine;
     private final ObjectMapper objectMapper;
     private final IntroService introService;
-    private final NodoCatalogoRepository nodoCatalogoRepo;
-    private final TablaDesempenoRepository tablaDesempenoRepo;
+    private final String portada;
 
     public PdfTecnicoService(
             CotizacionRepository cotizacionRepo,
@@ -85,9 +85,7 @@ public class PdfTecnicoService {
             StorageService storageService,
             SpringTemplateEngine templateEngine,
             ObjectMapper objectMapper,
-            IntroService introService,
-            NodoCatalogoRepository nodoCatalogoRepo,
-            TablaDesempenoRepository tablaDesempenoRepo) {
+            IntroService introService) {
         this.cotizacionRepo = cotizacionRepo;
         this.itemRepo = itemRepo;
         this.bloqueResueltoRepo = bloqueResueltoRepo;
@@ -100,8 +98,7 @@ public class PdfTecnicoService {
         this.templateEngine = templateEngine;
         this.objectMapper = objectMapper;
         this.introService = introService;
-        this.nodoCatalogoRepo = nodoCatalogoRepo;
-        this.tablaDesempenoRepo = tablaDesempenoRepo;
+        this.portada = "data:image/png;base64," + Base64.getEncoder().encodeToString(leerRecurso("portada.png"));
     }
 
     /**
@@ -162,27 +159,19 @@ public class PdfTecnicoService {
                 "lo que ocurra primero. Opera por mal funcionamiento o vicios ocultos de los elementos que conforman " +
                 "el sistema de inyección; no incluye componentes eléctricos tales como fusibles, relés, bobinas, etc.";
 
-        String footer = "MIRBLA S.A. · Parque Industrial Morón · Valentín Gómez 151 · (B1706FMA) Haedo · Bs. As. Argentina · " +
-                "54 11 4629 0606 · info@mirbla-sa.com.ar · mirbla-sa.com.ar";
-
-        // Generar intro y texto puente desde IntroService
-        String intro = introService.generarIntro(c);
-        String textoPuente = introService.generarTextoPuente(c, items);
-
-        // Construir contexto Thymeleaf
         Context ctx = new Context();
         ctx.setVariable("cotizacion", c);
-        ctx.setVariable("clienteNombre", clienteNombre);
-        ctx.setVariable("clienteFinalNombre", clienteFinalNombre);
-        ctx.setVariable("fechaDisplay", c.getFecha() != null ? c.getFecha().format(FECHA_DISPLAY) : "");
+        ctx.setVariable("cliente", clienteFinalNombre == null ? clienteNombre : clienteNombre + "; " + clienteFinalNombre);
+        ctx.setVariable("referencia", c.getReferenciaInterna() + (c.getRevision() > 1 ? " rev" + c.getRevision() : ""));
+        ctx.setVariable("fechaTexto", fechaTexto(c));
         ctx.setVariable("items", itemDtos);
-        ctx.setVariable("condiciones", condicionesTexto(c));
         ctx.setVariable("notas", notas);
         ctx.setVariable("hayDesvios", hayDesvios);
         ctx.setVariable("garantia", c.isGarantiaIncluida() ? garantiaTexto : null);
-        ctx.setVariable("footer", footer);
-        ctx.setVariable("intro", intro);
-        ctx.setVariable("textoPuente", textoPuente);
+        ctx.setVariable("intro", introService.generarIntro(c));
+        ctx.setVariable("textoPuente", introService.generarTextoPuente(c, items));
+        ctx.setVariable("portada", portada);
+        ctx.setVariable("enfasis", ENFASIS);
 
         // Renderizar HTML
         String html = templateEngine.process("pdf/tecnico", ctx);
@@ -233,8 +222,6 @@ public class PdfTecnicoService {
                 .map(br -> toBloquePdfDto(br, titulosBloque))
                 .toList();
 
-        ItemPdfDto.BombaPdfDto bombaDto = resolverBombaPdf(item);
-
         return new ItemPdfDto(
                 item.getNumeroDisplay() != null ? item.getNumeroDisplay() : "",
                 titulo,
@@ -243,41 +230,7 @@ public class PdfTecnicoService {
                 item.getTag(),
                 item.getDetallePuntual(),
                 bloqueDtos,
-                item.getCodigoConfiguracionGenerado(),
-                bombaDto);
-    }
-
-    private ItemPdfDto.BombaPdfDto resolverBombaPdf(Item item) {
-        if (item.getBombaModeloId() == null || item.getBombaGolpes() == null
-                || item.getBombaCabezalCodigo() == null) {
-            return null;
-        }
-        List<TablaDesempeno> filas = tablaDesempenoRepo.findByModeloId(item.getBombaModeloId());
-        TablaDesempeno fila = filas.stream()
-                .filter(t -> t.getGolpesPorMinuto().equals(item.getBombaGolpes())
-                        && t.getCabezalCodigo().equals(item.getBombaCabezalCodigo()))
-                .findFirst()
-                .orElse(null);
-        if (fila == null) return null;
-
-        String nombreModelo = nodoCatalogoRepo.findById(item.getBombaModeloId())
-                .map(NodoCatalogo::getNombre)
-                .orElse(item.getBombaModeloId());
-
-        String cabezalDesc = fila.getCabezalDescripcion() != null
-                ? fila.getCabezalDescripcion() : fila.getCabezalCodigo();
-
-        return new ItemPdfDto.BombaPdfDto(
-                item.getBombaFamiliaId(),
-                item.getBombaModeloId(),
-                nombreModelo,
-                fila.getGolpesPorMinuto(),
-                fila.getCabezalCodigo(),
-                cabezalDesc,
-                fila.getCaudalMinLh(),
-                fila.getCaudalMaxLh(),
-                fila.getPresionMaxBar()
-        );
+                item.getCodigoConfiguracionGenerado());
     }
 
     private BloquePdfDto toBloquePdfDto(BloqueResuelto br, Map<String, String> titulosBloque) {
@@ -285,11 +238,13 @@ public class PdfTecnicoService {
         List<String> parrafos = new ArrayList<>();
         List<BloquePdfDto.BulletPdfDto> bullets = new ArrayList<>();
         boolean flagConfirmar = false;
+        boolean flagImportante = false;
 
         // Parsear flags
         try {
             JsonNode flags = objectMapper.readTree(br.getFlags() != null ? br.getFlags() : "{}");
             flagConfirmar = flags.path("confirmar").asBoolean(false);
+            flagImportante = flags.path("importante").asBoolean(false);
         } catch (Exception e) {
             log.debug("No se pudo parsear flags del bloque {}: {}", br.getBloqueId(), e.getMessage());
         }
@@ -309,7 +264,11 @@ public class PdfTecnicoService {
                     bulletsNode.forEach(b -> {
                         int nivel = b.path("n").asInt(1);
                         String texto = b.path("t").asText(b.path("texto").asText(""));
-                        bullets.add(new BloquePdfDto.BulletPdfDto(nivel, texto));
+                        boolean confirmar = false;
+                        for (JsonNode marca : b.path("flags")) {
+                            confirmar |= "confirmar".equals(marca.asText());
+                        }
+                        bullets.add(new BloquePdfDto.BulletPdfDto(nivel, texto, confirmar));
                     });
                 }
             }
@@ -322,21 +281,16 @@ public class PdfTecnicoService {
         }
 
         return new BloquePdfDto(titulo, br.isIncluido(), parrafos, bullets,
-                br.getDetallePuntual(), flagConfirmar);
+                br.getDetallePuntual(), flagConfirmar, flagImportante);
     }
 
     private static String tituloDe(BloqueResuelto br, Map<String, String> titulosBloque) {
         return br.getTitulo() != null ? br.getTitulo() : titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId());
     }
 
-    private static List<String> condicionesTexto(Cotizacion c) {
-        return c.getCondiciones().stream()
-                .map(cond -> {
-                    Object observacion = cond.get("observacion");
-                    String base = cond.get("parametro") + ": " + cond.get("valorTexto");
-                    return observacion == null || observacion.toString().isBlank() ? base : base + " (" + observacion + ")";
-                })
-                .toList();
+    private static String fechaTexto(Cotizacion c) {
+        String fecha = c.getFecha() != null ? c.getFecha().format(FECHA_LARGA) : "";
+        return c.getCiudad() == null || c.getCiudad().isBlank() ? fecha : c.getCiudad() + ", " + fecha;
     }
 
     // ── Helpers PDF ──────────────────────────────────────────────────────────
@@ -345,12 +299,31 @@ public class PdfTecnicoService {
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
             builder.useFastMode();
+            fuente(builder, "IBMPlexSans-Regular", "IBM Plex Sans", 400, FontStyle.NORMAL);
+            fuente(builder, "IBMPlexSans-Italic", "IBM Plex Sans", 400, FontStyle.ITALIC);
+            fuente(builder, "IBMPlexSans-Medium", "IBM Plex Sans", 500, FontStyle.NORMAL);
+            fuente(builder, "IBMPlexSans-SemiBold", "IBM Plex Sans", 600, FontStyle.NORMAL);
+            fuente(builder, "IBMPlexSans-Bold", "IBM Plex Sans", 700, FontStyle.NORMAL);
+            fuente(builder, "IBMPlexMono-Medium", "IBM Plex Mono", 500, FontStyle.NORMAL);
             builder.withHtmlContent(html, null);
             builder.toStream(baos);
             builder.run();
             return baos.toByteArray();
         } catch (Exception e) {
             throw new RuntimeException("Error al generar PDF: " + e.getMessage(), e);
+        }
+    }
+
+    private static void fuente(PdfRendererBuilder builder, String archivo, String familia, int peso, FontStyle estilo) {
+        builder.useFont(() -> PdfTecnicoService.class.getResourceAsStream("/pdf/fuentes/" + archivo + ".ttf"),
+                familia, peso, estilo, true);
+    }
+
+    private static byte[] leerRecurso(String nombre) {
+        try (InputStream in = PdfTecnicoService.class.getResourceAsStream("/pdf/" + nombre)) {
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new IllegalStateException("No se pudo leer el recurso del PDF: " + nombre, e);
         }
     }
 
