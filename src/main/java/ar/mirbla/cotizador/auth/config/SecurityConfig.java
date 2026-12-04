@@ -41,6 +41,8 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
+                        // La descarga se abre en otra pestaña, sin cabecera de sesión: la protege el token firmado.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/pdf/download/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/api-docs/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()
                 )
