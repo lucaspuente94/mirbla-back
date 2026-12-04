@@ -343,12 +343,14 @@ public class ComercialService {
             Map<Integer, Boolean> incluidosEnTotal,
             Map<String, String> titulosBloque) {
 
-        // Título: nombre del primer bloque resuelto incluido desde el catálogo
-        String titulo = item.getBloquesResueltos().stream()
-                .filter(BloqueResuelto::isIncluido)
-                .min(Comparator.comparingInt(BloqueResuelto::getOrden))
-                .map(br -> titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId()))
-                .orElse("");
+        // Los ítems guardados antes de V14 no tienen título propio: se usa el del primer bloque.
+        String titulo = item.getTitulo() != null && !item.getTitulo().isBlank()
+                ? item.getTitulo()
+                : item.getBloquesResueltos().stream()
+                        .filter(BloqueResuelto::isIncluido)
+                        .min(Comparator.comparingInt(BloqueResuelto::getOrden))
+                        .map(br -> titulosBloque.getOrDefault(br.getBloqueId(), br.getBloqueId()))
+                        .orElse("");
 
         // Descripción breve: primer párrafo del primer bloque resuelto incluido
         String descripcionBreve = item.getBloquesResueltos().stream()
@@ -358,7 +360,8 @@ public class ComercialService {
                 .orElse("");
 
         BigDecimal precioUnitario = precios.get(item.getId());
-        boolean incluidoEnTotal = incluidosEnTotal.getOrDefault(item.getId(), true);
+        // Sin precio cargado, las alternativas y opcionales arrancan fuera del total.
+        boolean incluidoEnTotal = incluidosEnTotal.getOrDefault(item.getId(), "principal".equals(item.getRelacion()));
 
         BigDecimal subtotal = null;
         if (precioUnitario != null) {
