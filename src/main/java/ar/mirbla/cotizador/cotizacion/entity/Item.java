@@ -83,13 +83,13 @@ public class Item {
     @Column(name = "creado_at", nullable = false, updatable = false)
     private OffsetDateTime creadoAt;
 
-    @OneToMany(mappedBy = "itemId", cascade = CascadeType.ALL, orphanRemoval = true,
-               fetch = FetchType.LAZY)
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @JoinColumn(name = "item_id")
     @OrderBy("ejeId")
     private List<ItemOpcion> opciones = new ArrayList<>();
 
-    @OneToMany(mappedBy = "itemId", cascade = CascadeType.ALL, orphanRemoval = true,
-               fetch = FetchType.LAZY)
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @JoinColumn(name = "item_id")
     @OrderBy("orden")
     private List<BloqueResuelto> bloquesResueltos = new ArrayList<>();
 
