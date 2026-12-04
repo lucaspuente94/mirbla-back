@@ -1,5 +1,6 @@
 package ar.mirbla.cotizador.pdf.service;
 
+import ar.mirbla.cotizador.auth.repository.UsuarioRepository;
 import ar.mirbla.cotizador.admin.repository.ClienteFinalRepository;
 import ar.mirbla.cotizador.admin.repository.ClienteRepository;
 import ar.mirbla.cotizador.auth.entity.Rol;
@@ -49,6 +50,8 @@ class PdfComercialServiceTest {
     @Mock private ClienteFinalRepository clienteFinalRepo;
     @Mock private StorageService storageService;
     @Mock private SpringTemplateEngine templateEngine;
+    @Mock private PdfTecnicoService pdfTecnicoService;
+    @Mock private UsuarioRepository usuarioRepo;
 
     private PdfComercialService service;
 
@@ -58,7 +61,7 @@ class PdfComercialServiceTest {
         service = new PdfComercialService(
                 cotizacionRepo, itemRepo, bloqueRepo, ofertaRepo, precioItemRepo,
                 auditoriaRepo, clienteRepo, clienteFinalRepo,
-                storageService, templateEngine, objectMapper);
+                storageService, templateEngine, objectMapper, pdfTecnicoService, usuarioRepo);
     }
 
     // ── Guard de estado ──────────────────────────────────────────────────────
@@ -140,29 +143,21 @@ class PdfComercialServiceTest {
     }
 
     @Test
-    @DisplayName("Cotización ya en estado generada produce PDF sin cambiar estado")
-    void generarPdfComercial_yaGenerada_noCambiaEstado() {
+    @DisplayName("Oferta ya generada: entrega el archivo emitido sin volver a armarlo")
+    void generarPdfComercial_yaGenerada_entregaElArchivoEmitido() {
         Cotizacion c = cotizacionEjemplo("generada");
-        OfertaComercial oferta = ofertaEjemplo(c);
+        c.setPdfComercialGenerado("YS010126_Cliente_010126_1_comercial.pdf");
 
         when(cotizacionRepo.findById(1)).thenReturn(Optional.of(c));
-        when(ofertaRepo.findByCotizacionId(1)).thenReturn(Optional.of(oferta));
-        when(itemRepo.findByCotizacionIdOrderByOrden(1)).thenReturn(List.of());
-        when(precioItemRepo.findByOfertaComercialId(any())).thenReturn(List.of());
-        when(bloqueRepo.findAll()).thenReturn(List.of());
-        when(clienteRepo.findById(any())).thenReturn(Optional.empty());
-
-        when(templateEngine.process(eq("pdf/comercial"), any()))
-                .thenReturn(htmlMinimo("Oferta Comercial Regenerada"));
-        when(storageService.guardar(anyString(), any(byte[].class)))
-                .thenAnswer(inv -> inv.getArgument(0));
-        when(storageService.firmarUrl(anyString()))
+        when(storageService.existe("YS010126_Cliente_010126_1_comercial.pdf")).thenReturn(true);
+        when(storageService.firmarUrl("YS010126_Cliente_010126_1_comercial.pdf"))
                 .thenReturn(new UrlFirmadaDto("/api/v1/pdf/download/tok2", "tok2", 600_000L));
 
-        // Act
-        service.generarPdfComercial(1, "comercial@test.com");
+        UrlFirmadaDto url = service.generarPdfComercial(1, "comercial@test.com");
 
-        // Assert: NO debe llamar a save con cambio de estado (ya estaba en generada)
+        assertThat(url.token()).isEqualTo("tok2");
+        verify(templateEngine, never()).process(anyString(), any());
+        verify(storageService, never()).guardar(anyString(), any(byte[].class));
         verify(cotizacionRepo, never()).save(any());
     }
 

@@ -21,6 +21,7 @@ public record CotizacionDetalleDto(
         CotizacionResumenDto.ClienteRefDto cliente,
         CotizacionResumenDto.ClienteRefDto clienteFinal,
         Integer contactoId,
+        String contacto,
         Integer asignadoAId,
         String proyecto,
         String introGenerada,
@@ -36,7 +37,8 @@ public record CotizacionDetalleDto(
         List<NotaDto> notas,
         OffsetDateTime creadoAt,
         OffsetDateTime actualizadoAt,
-        String motivoDevolucion
+        String motivoDevolucion,
+        CotizacionResumenDto.UsuarioRefDto asignadoA
 ) {
 
     public record ItemDetalleDto(
@@ -58,7 +60,8 @@ public record CotizacionDetalleDto(
             String bombaCabezalCodigo,
             Map<String, String> opciones,
             Map<String, Object> campos,
-            List<BloqueResueltoDetalleDto> bloques
+            List<BloqueResueltoDetalleDto> bloques,
+            String correccionPedida
     ) {}
 
     public record BloqueResueltoDetalleDto(

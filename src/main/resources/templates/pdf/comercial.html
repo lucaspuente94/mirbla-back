@@ -3,315 +3,281 @@
 <head>
   <meta charset="UTF-8"/>
   <style>
-    /* TODO: reemplazar con IBM Plex Sans en producción */
+    /* Misma identidad que el documento técnico: barra roja-naranja-ámbar, logo sobre azul noche, grises fríos. */
     @page {
       size: A4;
-      margin: 20mm 20mm 25mm 20mm;
+      margin: 33mm 18mm 24mm 18mm;
+      @top-center { content: element(cabecera); vertical-align: top; }
+      @bottom-center { content: element(pie); vertical-align: bottom; }
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       font-family: Arial, sans-serif;
-      color: #1B2435;
-      background: #FAF8F5;
+      color: #232B3B;
       font-size: 10pt;
       line-height: 1.5;
       margin: 0;
       padding: 0;
     }
 
-    .encabezado {
-      margin-bottom: 16pt;
-      border-bottom: 1pt solid #1B2435;
-      padding-bottom: 8pt;
+    p { margin: 0; }
+    table { border-collapse: collapse; width: 100%; }
+
+    /* ── Cabecera y pie de todas las páginas ── */
+    .cabecera { position: running(cabecera); padding-top: 9mm; }
+    .barra {
+      height: 4pt;
+      background-color: #C0392B;
+      background-image: linear-gradient(to right, #C0392B 0%, #E05A1E 55%, #D4930A 100%);
+    }
+    .cab-tabla td { padding: 10pt 0 9pt 0; vertical-align: middle; }
+    .logo-pill { background-color: #1e293b; padding: 5pt 10pt 4pt 10pt; display: inline-block; border-radius: 3pt; }
+    .logo-pill img { height: 14pt; }
+    .logo-sub { font-size: 7pt; color: #9AA1B0; letter-spacing: 0.4pt; margin-top: 2pt; }
+    .cab-der { text-align: right; }
+    .doc-tipo { font-size: 7.5pt; font-weight: bold; color: #C0392B; text-transform: uppercase; letter-spacing: 1pt; }
+    .doc-fecha { font-size: 9pt; color: #6B7385; }
+    .cab-linea {
+      height: 1pt;
+      background-color: #E2E5EB;
+      background-image: linear-gradient(to right, #C0392B 0%, #E05A1E 25%, #E2E5EB 100%);
     }
 
-    .encabezado p {
-      margin: 2pt 0;
+    .pie { position: running(pie); padding-bottom: 7mm; }
+    .pie-tabla { border-top: 0.75pt solid #E2E5EB; }
+    .pie-tabla td { padding-top: 6pt; font-size: 7pt; color: #9AA1B0; vertical-align: top; line-height: 1.4; }
+    .pie-marca { font-size: 10pt; font-weight: bold; color: #C0392B; }
+    .pagina:after { content: "Página " counter(page) " de " counter(pages); }
+
+    /* ── Portada de la propuesta ── */
+    .sobretitulo { font-size: 8pt; font-weight: bold; color: #C0392B; text-transform: uppercase; letter-spacing: 1.2pt; }
+    .titulo { font-size: 22pt; font-weight: bold; color: #1e293b; line-height: 1.15; margin-top: 2pt; }
+    .proyecto { font-size: 11.5pt; color: #6B7385; margin-top: 3pt; }
+    .sello {
+      display: inline-block; margin-top: 7pt; padding: 2pt 8pt;
+      border: 0.75pt solid #D4930A; color: #9A6A00; border-radius: 3pt;
+      font-size: 7.5pt; font-weight: bold; text-transform: uppercase;
+      white-space: nowrap;
     }
 
-    .titulo-oferta {
-      font-size: 14pt;
-      font-weight: bold;
-      text-transform: uppercase;
-      text-align: center;
-      color: #1B2435;
-      margin-bottom: 4pt;
+    .ficha { margin-top: 14pt; background-color: #F7F8FA; border: 0.75pt solid #E2E5EB; }
+    .ficha td { padding: 11pt 14pt; vertical-align: top; }
+    .ficha-cliente { width: 54%; border-right: 0.75pt solid #E2E5EB; border-left: 3pt solid #C0392B; }
+    .rotulo { font-size: 7pt; font-weight: bold; color: #9AA1B0; text-transform: uppercase; letter-spacing: 0.8pt; }
+    .cliente { font-size: 13pt; font-weight: bold; color: #1e293b; line-height: 1.25; margin-top: 2pt; }
+    .cliente-final { font-size: 9.5pt; color: #6B7385; margin-top: 2pt; }
+    .datos td { padding: 1.5pt 0; font-size: 9pt; border: none; }
+    .datos td.d-rotulo { width: 42%; color: #6B7385; }
+    .datos td.d-valor { font-weight: bold; color: #232B3B; text-align: right; }
+
+    .seccion {
+      margin-top: 18pt; margin-bottom: 7pt; padding-bottom: 3pt;
+      font-size: 8.5pt; font-weight: bold; color: #1e293b;
+      text-transform: uppercase; letter-spacing: 1pt;
+      border-bottom: 0.75pt solid #E2E5EB;
+      page-break-after: avoid;
     }
 
-    .subtitulo-budget {
-      font-size: 10pt;
-      text-align: center;
-      color: #C0392B;
-      margin-bottom: 10pt;
-    }
+    .nota-general { border-left: 2.5pt solid #D4930A; padding: 1pt 0 1pt 10pt; color: #4A5265; font-size: 9.5pt; }
 
-    .rotulo {
-      font-weight: bold;
-      color: #C0392B;
+    /* ── Detalle de precios ── */
+    .items { font-size: 9.5pt; }
+    .items th {
+      background-color: #1e293b; color: #ffffff; text-align: left;
+      padding: 6pt 8pt; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.7pt; white-space: nowrap;
     }
+    .items td { padding: 7pt 8pt; border-bottom: 0.75pt solid #E2E5EB; vertical-align: top; }
+    .items tr { page-break-inside: avoid; }
+    .items tr.par td { background-color: #F7F8FA; }
+    .items .num { color: #C0392B; font-weight: bold; white-space: nowrap; }
+    .items .der { text-align: right; white-space: nowrap; }
+    .items .importe { font-weight: bold; color: #1e293b; }
+    .vacio { text-align: center; color: #9AA1B0; }
 
-    .condicion-general {
-      margin-bottom: 12pt;
-      border-left: 3pt solid #1B2435;
-      padding-left: 8pt;
-    }
+    .totales { margin-top: 10pt; page-break-inside: avoid; }
+    .totales-caja { width: 48%; margin-left: 52%; }
+    .totales-caja td { padding: 4pt 10pt; font-size: 9.5pt; }
+    .totales-caja td.t-rotulo { color: #6B7385; }
+    .totales-caja td.t-valor { text-align: right; white-space: nowrap; }
+    .total-final td { background-color: #1e293b; color: #ffffff; padding: 9pt 10pt; }
+    .total-final td.t-rotulo { color: #ffffff; font-size: 8pt; font-weight: bold; text-transform: uppercase; letter-spacing: 1pt; }
+    .total-final td.t-valor { font-size: 13.5pt; font-weight: bold; }
+    .total-barra { height: 3pt; padding: 0; }
 
-    .condicion-titulo {
-      font-weight: bold;
-      text-transform: uppercase;
-      font-size: 9pt;
-      margin-bottom: 4pt;
-    }
+    /* ── Condiciones ── */
+    .condiciones { page-break-inside: avoid; }
+    .condiciones td { padding: 6pt 0; border-bottom: 0.75pt solid #E2E5EB; vertical-align: top; font-size: 9.5pt; }
+    .condiciones td.c-rotulo { width: 30%; font-size: 7.5pt; font-weight: bold; color: #C0392B; text-transform: uppercase; letter-spacing: 0.7pt; padding-top: 7.5pt; }
+    .aclaracion { margin-top: 9pt; font-size: 9pt; color: #4A5265; }
 
-    /* Tabla de ítems */
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 10pt;
-      font-size: 9.5pt;
-    }
-
-    th {
-      background-color: #1B2435;
-      color: #FAF8F5;
-      padding: 5pt 6pt;
-      text-align: left;
-      font-weight: bold;
-    }
-
-    td {
-      padding: 4pt 6pt;
-      border-bottom: 0.5pt solid #ccc;
-    }
-
-    tr:nth-child(even) td {
-      background-color: #F0EDE8;
-    }
-
-    td.numero {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Totales */
-    .totales {
-      width: 100%;
-      margin-bottom: 12pt;
-    }
-
-    .totales table {
-      width: 50%;
-      margin-left: auto;
-    }
-
-    .totales td {
-      padding: 3pt 6pt;
-    }
-
-    .totales td.label {
-      font-weight: bold;
-      text-align: right;
-    }
-
-    .totales td.valor {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      min-width: 80pt;
-    }
-
-    .total-final td {
-      border-top: 1pt solid #1B2435;
-      font-weight: bold;
-      font-size: 11pt;
-    }
-
-    /* Condiciones */
-    .condiciones {
-      margin-top: 10pt;
-    }
-
-    .condicion-row {
-      display: flex;
-      margin-bottom: 4pt;
-    }
-
-    .condicion-label {
-      font-weight: bold;
-      min-width: 160pt;
-      flex-shrink: 0;
-    }
-
-    /* Firma */
-    .firma {
-      margin-top: 20pt;
-      text-align: right;
-    }
-
-    .firma-linea {
-      border-top: 0.5pt solid #1B2435;
-      padding-top: 4pt;
-      display: inline-block;
-      min-width: 150pt;
-      text-align: center;
-    }
-
-    .footer {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      font-size: 7.5pt;
-      color: #888;
-      border-top: 0.5pt solid #ccc;
-      padding-top: 3pt;
-      text-align: center;
-    }
-
-    .nota-pago {
-      margin-top: 8pt;
-      font-size: 9pt;
-      color: #333;
-    }
+    .cierre { margin-top: 20pt; page-break-inside: avoid; }
+    .cierre td { vertical-align: bottom; }
+    .cierre-texto { font-size: 9.5pt; color: #4A5265; width: 58%; padding-right: 16pt; }
+    .firma { text-align: center; border-top: 0.75pt solid #1e293b; padding-top: 5pt; font-size: 9pt; }
+    .firma strong { color: #1e293b; }
   </style>
 </head>
 <body>
 
-  <!-- Footer fijo -->
-  <div class="footer" th:text="${footer}"></div>
-
-  <!-- Título -->
-  <div class="titulo-oferta">OFERTA COMERCIAL</div>
-  <div class="subtitulo-budget" th:if="${'budget'.equals(cotizacion.tipoPropuesta)}">— BUDGETARIA —</div>
-
-  <!-- Encabezado -->
-  <div class="encabezado">
-    <p>
-      <span class="rotulo">Ref. Int.:</span>
-      <span th:text="${cotizacion.referenciaInterna}"></span>
-      <span th:if="${cotizacion.revision > 1}">
-        &#160;&#160;<span class="rotulo">Rev.</span> <span th:text="${cotizacion.revision}"></span>
-      </span>
-    </p>
-    <p th:if="${cotizacion.prNumero != null and !cotizacion.prNumero.isEmpty()}">
-      <span class="rotulo">P.R.:</span>
-      <span th:text="${cotizacion.prNumero}"></span>
-    </p>
-    <p>
-      <span class="rotulo">Señores:</span>
-      <span th:text="${clienteNombre}"></span>
-      <span th:if="${clienteFinalNombre != null}">
-        &#160;/&#160;<span th:text="${clienteFinalNombre}"></span>
-      </span>
-    </p>
-    <p th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">
-      <span class="rotulo">Proyecto:</span>
-      <span th:text="${cotizacion.proyecto}"></span>
-    </p>
-    <p>
-      <span class="rotulo">Fecha:</span>
-      <span th:text="${fechaDisplay}"></span>
-    </p>
-    <p>
-      <span class="rotulo">Moneda:</span>
-      <span th:text="${oferta.moneda}"></span>
-    </p>
-  </div>
-
-  <!-- Condición general de contratación -->
-  <div class="condicion-general" th:if="${oferta.condicionesGenerales != null and !oferta.condicionesGenerales.isEmpty()}">
-    <div class="condicion-titulo">CONDICIÓN GENERAL DE CONTRATACIÓN</div>
-    <p th:text="${oferta.condicionesGenerales}"></p>
-  </div>
-
-  <!-- Tabla de ítems -->
-  <table>
-    <thead>
+  <div class="cabecera">
+    <div class="barra"></div>
+    <table class="cab-tabla">
       <tr>
-        <th style="width:8%">N°</th>
-        <th style="width:50%">Descripción</th>
-        <th style="width:8%;text-align:right">Cant.</th>
-        <th style="width:17%;text-align:right">Precio Unit.</th>
-        <th style="width:17%;text-align:right">Subtotal</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr th:each="fila : ${filas}">
-        <td th:text="${fila.numeroDisplay}"></td>
-        <td th:text="${fila.descripcion}"></td>
-        <td class="numero" th:text="${fila.cantidad}"></td>
-        <td class="numero" th:text="${#numbers.formatDecimal(fila.precioUnitario, 1, 'COMMA', 2, 'POINT')}"></td>
-        <td class="numero" th:text="${#numbers.formatDecimal(fila.subtotal, 1, 'COMMA', 2, 'POINT')}"></td>
-      </tr>
-      <tr th:if="${filas.isEmpty()}">
-        <td colspan="5" style="text-align:center;color:#888">Sin ítems con precio</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- Totales -->
-  <div class="totales">
-    <table>
-      <tr>
-        <td class="label">Subtotal:</td>
-        <td class="valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(subtotalSinIva, 1, 'COMMA', 2, 'POINT')}"></td>
-      </tr>
-      <tr>
-        <td class="label" th:text="'IVA (' + oferta.ivaPct + '%):'"></td>
-        <td class="valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(ivaMonto, 1, 'COMMA', 2, 'POINT')}"></td>
-      </tr>
-      <tr class="total-final">
-        <td class="label">TOTAL:</td>
-        <td class="valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(totalConIva, 1, 'COMMA', 2, 'POINT')}"></td>
+        <td>
+          <div class="logo-pill"><img alt="Mirbla" src="data:image/png;base64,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"/></div>
+          <div class="logo-sub">ingeniería en dosificación</div>
+        </td>
+        <td class="cab-der">
+          <div class="doc-tipo">Oferta comercial</div>
+          <div class="doc-fecha">
+            <span th:if="${cotizacion.ciudad != null and !cotizacion.ciudad.isEmpty()}" th:text="${cotizacion.ciudad + ', '}"></span><span th:text="${fechaDisplay}"></span>
+          </div>
+        </td>
       </tr>
     </table>
+    <div class="cab-linea"></div>
   </div>
 
-  <!-- Condiciones comerciales -->
-  <div class="condiciones">
-    <table style="border:none;width:100%">
-      <tr th:if="${oferta.formaPago != null and !oferta.formaPago.isEmpty()}">
-        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Forma de pago:</td>
-        <td style="border:none;padding:3pt 0" th:text="${oferta.formaPago}"></td>
-      </tr>
-      <tr th:if="${oferta.plazoEntregaDias != null}">
-        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Plazo de entrega:</td>
-        <td style="border:none;padding:3pt 0" th:text="${oferta.plazoEntregaDias + ' días hábiles desde recepción de OC'}"></td>
-      </tr>
-      <tr th:if="${oferta.lugarEntrega != null and !oferta.lugarEntrega.isEmpty()}">
-        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Lugar de entrega:</td>
-        <td style="border:none;padding:3pt 0" th:text="${oferta.lugarEntrega}"></td>
-      </tr>
-      <tr th:if="${oferta.validezDias != null}">
-        <td style="font-weight:bold;width:160pt;border:none;padding:3pt 0">Validez:</td>
-        <td style="border:none;padding:3pt 0">
-          <span th:text="${oferta.validezDias + ' días'}"></span>
-          <span th:if="${validezFecha != null}" th:text="' (hasta el ' + validezFecha + ')'"></span>
+  <div class="pie">
+    <table class="pie-tabla">
+      <tr>
+        <td style="width:84%" th:text="${footer}"></td>
+        <td style="text-align:right">
+          <div class="pie-marca">Mirbla</div>
+          <div class="pagina"></div>
         </td>
       </tr>
     </table>
   </div>
 
-  <!-- Leyenda de orden de compra -->
-  <div class="nota-pago" th:if="${oferta.leyendaOc != null and !oferta.leyendaOc.isEmpty()}">
-    <p th:text="${oferta.leyendaOc}"></p>
+  <p class="sobretitulo">Propuesta comercial</p>
+  <p class="titulo" th:text="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()} ? ${cotizacion.proyecto} : 'Oferta ' + ${cotizacion.referenciaInterna}"></p>
+  <p class="proyecto">
+    <span th:text="${'Ref. ' + cotizacion.referenciaInterna}"></span><span th:if="${cotizacion.revision > 1}" th:text="${' · Revisión ' + cotizacion.revision}"></span>
+  </p>
+  <div class="sello" th:if="${'budget'.equals(cotizacion.tipoPropuesta)}">Oferta budgetaria · no vinculante</div>
+
+  <table class="ficha">
+    <tr>
+      <td class="ficha-cliente">
+        <p class="rotulo">Preparada para</p>
+        <p class="cliente" th:text="${clienteNombre}"></p>
+        <p class="cliente-final" th:if="${clienteFinalNombre != null}" th:text="${'Cliente final: ' + clienteFinalNombre}"></p>
+        <p class="cliente-final" th:if="${cotizacion.contacto != null}" th:text="${'Atte.: ' + cotizacion.contacto}"></p>
+      </td>
+      <td>
+        <table class="datos">
+          <tr>
+            <td class="d-rotulo">Referencia</td>
+            <td class="d-valor" th:text="${cotizacion.referenciaInterna}"></td>
+          </tr>
+          <tr th:if="${cotizacion.prNumero != null and !cotizacion.prNumero.isEmpty()}">
+            <td class="d-rotulo">P.R.</td>
+            <td class="d-valor" th:text="${cotizacion.prNumero}"></td>
+          </tr>
+          <tr>
+            <td class="d-rotulo">Fecha</td>
+            <td class="d-valor" th:text="${fechaDisplay}"></td>
+          </tr>
+          <tr th:if="${validezFecha != null}">
+            <td class="d-rotulo">Válida hasta</td>
+            <td class="d-valor" th:text="${validezFecha}"></td>
+          </tr>
+          <tr>
+            <td class="d-rotulo">Moneda</td>
+            <td class="d-valor" th:text="${oferta.moneda}"></td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <div th:if="${oferta.condicionesGenerales != null and !oferta.condicionesGenerales.isEmpty()}">
+    <div class="seccion">Condición general de contratación</div>
+    <p class="nota-general" th:text="${oferta.condicionesGenerales}"></p>
   </div>
 
-  <!-- Nota de condiciones de pago -->
-  <div class="nota-pago" th:if="${oferta.notaComercial != null and !oferta.notaComercial.isEmpty()}">
-    <p th:text="${oferta.notaComercial}"></p>
+  <div class="seccion">Detalle de la propuesta</div>
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width:9%">Ítem</th>
+        <th style="width:43%">Descripción</th>
+        <th style="width:8%;text-align:right">Cant.</th>
+        <th style="width:22%;text-align:right">Precio unitario</th>
+        <th style="width:18%;text-align:right">Importe</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="fila, st : ${filas}" th:class="${st.even} ? 'par'">
+        <td class="num" th:text="${fila.numeroDisplay}"></td>
+        <td th:text="${fila.descripcion}"></td>
+        <td class="der" th:text="${fila.cantidad}"></td>
+        <td class="der" th:text="${#numbers.formatDecimal(fila.precioUnitario, 1, 'COMMA', 2, 'POINT')}"></td>
+        <td class="der importe" th:text="${#numbers.formatDecimal(fila.subtotal, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr th:if="${filas.isEmpty()}">
+        <td colspan="5" class="vacio">Sin ítems con precio</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="totales">
+    <table class="totales-caja">
+      <tr>
+        <td class="t-rotulo">Subtotal</td>
+        <td class="t-valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(subtotalSinIva, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr>
+        <td class="t-rotulo" th:text="${'IVA (' + oferta.ivaPct + '%)'}"></td>
+        <td class="t-valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(ivaMonto, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr class="total-final">
+        <td class="t-rotulo">Total</td>
+        <td class="t-valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(totalConIva, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr><td colspan="2" class="barra total-barra"></td></tr>
+    </table>
   </div>
 
-  <!-- Firma -->
-  <div class="firma">
-    <div class="firma-linea">
-      <p style="margin:0;font-weight:bold">Departamento Comercial</p>
-      <p style="margin:0">MIRBLA S.A.</p>
-    </div>
+  <div class="condiciones"
+       th:if="${(oferta.formaPago != null and !oferta.formaPago.isEmpty()) or oferta.plazoEntregaDias != null or (oferta.lugarEntrega != null and !oferta.lugarEntrega.isEmpty()) or oferta.validezDias != null}">
+    <div class="seccion">Condiciones comerciales</div>
+    <table>
+      <tr th:if="${oferta.formaPago != null and !oferta.formaPago.isEmpty()}">
+        <td class="c-rotulo">Forma de pago</td>
+        <td th:text="${oferta.formaPago}"></td>
+      </tr>
+      <tr th:if="${oferta.plazoEntregaDias != null}">
+        <td class="c-rotulo">Plazo de entrega</td>
+        <td th:text="${oferta.plazoEntregaDias + ' días hábiles desde recepción de OC'}"></td>
+      </tr>
+      <tr th:if="${oferta.lugarEntrega != null and !oferta.lugarEntrega.isEmpty()}">
+        <td class="c-rotulo">Lugar de entrega</td>
+        <td th:text="${oferta.lugarEntrega}"></td>
+      </tr>
+      <tr th:if="${oferta.validezDias != null}">
+        <td class="c-rotulo">Validez de la oferta</td>
+        <td>
+          <span th:text="${oferta.validezDias + ' días'}"></span><span th:if="${validezFecha != null}" th:text="${' (hasta el ' + validezFecha + ')'}"></span>
+        </td>
+      </tr>
+    </table>
   </div>
+
+  <p class="aclaracion" th:if="${oferta.leyendaOc != null and !oferta.leyendaOc.isEmpty()}" th:text="${oferta.leyendaOc}"></p>
+  <p class="aclaracion" th:if="${oferta.notaComercial != null and !oferta.notaComercial.isEmpty()}" th:text="${oferta.notaComercial}"></p>
+
+  <table class="cierre">
+    <tr>
+      <td class="cierre-texto">Quedamos a su disposición para ampliar o ajustar esta propuesta.</td>
+      <td>
+        <div class="firma"><strong>Departamento Comercial</strong><br/>MIRBLA S.A.</div>
+      </td>
+    </tr>
+  </table>
 
 </body>
 </html>

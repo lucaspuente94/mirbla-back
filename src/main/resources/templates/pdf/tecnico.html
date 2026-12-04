@@ -269,6 +269,10 @@
         &#160;/&#160;<span th:text="${clienteFinalNombre}"></span>
       </span>
     </p>
+    <p th:if="${cotizacion.contacto != null}">
+      <span class="rotulo">Atte.:</span>
+      <span th:text="${cotizacion.contacto}"></span>
+    </p>
     <p th:if="${cotizacion.proyecto != null and !cotizacion.proyecto.isEmpty()}">
       <span class="rotulo">Proyecto:</span>
       <span th:text="${cotizacion.proyecto}"></span>

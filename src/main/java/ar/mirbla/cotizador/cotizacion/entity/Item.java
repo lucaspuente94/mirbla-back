@@ -55,6 +55,9 @@ public class Item {
     @Column(name = "detalle_puntual", length = 300)
     private String detallePuntual;
 
+    @Column(name = "correccion_pedida", columnDefinition = "text")
+    private String correccionPedida;
+
     @Column(length = 300)
     private String titulo;
 

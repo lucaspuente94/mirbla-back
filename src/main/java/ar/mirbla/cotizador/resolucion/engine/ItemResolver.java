@@ -25,6 +25,7 @@ import java.util.stream.Stream;
  */
 public class ItemResolver {
 
+    private static final java.util.regex.Pattern SIN_COMPLETAR = java.util.regex.Pattern.compile("\\{[\\w.]+}");
     private static final Logger log = LoggerFactory.getLogger(ItemResolver.class);
 
     private final PlantillaDto plantilla;
@@ -102,7 +103,9 @@ public class ItemResolver {
         ctx.put("codigo", codigo);
 
         // 3. Resolver título e intro
-        String titulo = resolverFormula(plantilla.formulaTitulo(), ctx).trim().replaceAll("\\s+", " ");
+        String tituloResuelto = resolverFormula(plantilla.formulaTitulo(), ctx);
+        // Un dato sin elegir no deja su llave en el título de la oferta.
+        String titulo = SIN_COMPLETAR.matcher(tituloResuelto).replaceAll("").trim().replaceAll("\\s+", " ");
         String intro = plantilla.formulaIntro() != null
                 ? resolverFormula(plantilla.formulaIntro(), ctx) : "";
 
@@ -126,9 +129,45 @@ public class ItemResolver {
         // 5. Resolver bomba seleccionada si existe
         BombaResueltaDto bombaResuelta = resolverBomba(input.bomba());
 
-        List<String> avisos = plantilla.usaNomenclador() ? seleccion.avisos(opciones) : List.of();
+        List<String> avisos = new ArrayList<>(plantilla.usaNomenclador() ? seleccion.avisos(opciones) : List.of());
+        // En los productos con nomenclador lo que falta elegir ya se avisa por posición.
+        avisos.addAll(avisosSinCompletar(plantilla.usaNomenclador() ? "" : tituloResuelto, bloquesResueltos));
 
         return new ItemResueltoDto(etiqueta, titulo, codigo, intro, bloquesResueltos, bombaResuelta, avisos);
+    }
+
+    /** Llaves que quedaron en el título o en las secciones que se imprimen. */
+    private List<String> avisosSinCompletar(String titulo, List<BloqueResueltoDto> bloques) {
+        Set<String> llaves = new LinkedHashSet<>();
+        SIN_COMPLETAR.matcher(titulo).results().forEach(m -> llaves.add(datoDe(m.group())));
+        bloques.stream()
+                .filter(BloqueResueltoDto::activadoPorCondicion)
+                .flatMap(b -> Stream.concat(
+                        b.parrafos().stream(),
+                        b.bullets().stream().map(bullet -> String.valueOf(bullet.get("t")))))
+                .forEach(texto -> SIN_COMPLETAR.matcher(texto).results().forEach(m -> llaves.add(datoDe(m.group()))));
+        return llaves.isEmpty()
+                ? List.of()
+                : List.of("Falta un dato para completar el texto: " + String.join(", ", llaves));
+    }
+
+    /** "{materialTanque.corto}" → "materialTanque": el dato que falta elegir, sin la parte que se imprime. */
+    private String datoDe(String llave) {
+        String clave = llave.substring(1, llave.length() - 1);
+        return clave.contains(".") ? clave.substring(0, clave.indexOf('.')) : clave;
+    }
+
+    /** Valores por defecto de los datos que el producto le pide a quien cotiza (días, años…). */
+    private Map<String, Object> valoresPorDefecto(Object campos) {
+        Map<String, Object> valores = new HashMap<>();
+        if (campos instanceof List<?> lista) {
+            for (Object campo : lista) {
+                if (campo instanceof Map<?, ?> c && c.get("id") != null && c.get("default") != null) {
+                    valores.put(c.get("id").toString(), c.get("default"));
+                }
+            }
+        }
+        return valores;
     }
 
     // ── contexto ────────────────────────────────────────────────────────────
@@ -148,10 +187,13 @@ public class ItemResolver {
         // Datos fijos de la plantilla (ancho, profundidad, alto, etc.)
         if (plantilla.camposAdicionales() != null) {
             ctx.putAll(plantilla.camposAdicionales());
+            ctx.putAll(valoresPorDefecto(plantilla.camposAdicionales().get("campos")));
         }
-        // Campos adicionales del ítem (sobreescriben)
+        // Campos adicionales del ítem (sobreescriben); un campo vaciado en pantalla no pisa el valor por defecto.
         if (camposAdicionales != null) {
-            ctx.putAll(camposAdicionales);
+            camposAdicionales.forEach((clave, valor) -> {
+                if (valor != null && !valor.toString().isBlank()) ctx.put(clave, valor);
+            });
         }
 
         // Opciones: soporta formato nuevo "P1.SQS" y legado "ejeId:localId"
@@ -250,9 +292,9 @@ public class ItemResolver {
             return null; // bloque excluido
         }
 
-        // Los bloques del catálogo nunca aparecen en el PDF; solo el bloque especial
-        // "familia" (textos generales) y los textoComercial de chips seleccionados lo hacen.
-        boolean activado = false;
+        // En los productos con nomenclador el texto lo ponen los códigos elegidos; imprimir
+        // además los bloques del catálogo lo duplicaría. El resto solo tiene estos bloques.
+        boolean activado = !plantilla.usaNomenclador();
 
         List<String> parrafos = variante.parrafos().stream()
                 .map(p -> placeholderEngine.resolverPermisivo(p, ctx))
@@ -306,13 +348,15 @@ public class ItemResolver {
                     ? " – MODELO " + codigo : "");
 
             if (familia.parrafoEstandar() != null) parrafos.addAll(familia.parrafoEstandar());
-            if (familia.motorEstandar() != null && !familia.motorEstandar().isBlank()) {
+            // Si el producto imprime su bloque "Motor", el motor estándar ya sale ahí.
+            boolean motorEnBloquePropio = !plantilla.usaNomenclador() && plantilla.bloques().contains("motor");
+            if (!motorEnBloquePropio && familia.motorEstandar() != null && !familia.motorEstandar().isBlank()) {
                 parrafos.add(familia.motorEstandar());
             }
             if (familia.caracteristicasFijas() != null) {
-                int n = 1;
+                // "n" es el nivel de sangría de la viñeta, no su número de orden.
                 for (String c : familia.caracteristicasFijas()) {
-                    bullets.add(Map.of("n", n++, "t", c));
+                    bullets.add(Map.of("n", 1, "t", c));
                 }
             }
         } else {

@@ -291,6 +291,93 @@ class ComercialControllerTest extends TestcontainersBase {
         return cotizacionId;
     }
 
+    @Test
+    @DisplayName("Devuelta para cualquier técnico: otro la toma, la modifica y queda en el historial")
+    void devolverATodos_otroTecnicoLaTomaYQuedaEnHistorial() {
+        Integer cotizacionId = crearCotizacionEnProceso();
+        String otroTecnico = obtenerOCrearToken("tecnico_com_b@test.com", Rol.TECNICO);
+
+        restTemplate.exchange(
+                "/api/v1/comercial/cotizaciones/" + cotizacionId + "/devolver", HttpMethod.POST,
+                new HttpEntity<>(Map.of("motivo", "Revisar materiales", "destino", "todos"), headersConToken(comercialToken)),
+                Void.class);
+
+        ResponseEntity<JsonNode> sinTomar = restTemplate.exchange(
+                "/api/v1/cotizaciones/" + cotizacionId + "/encabezado", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("proyecto", "Planta Sur"), headersConToken(otroTecnico)), JsonNode.class);
+        assertThat(sinTomar.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<JsonNode> tomada = restTemplate.exchange(
+                "/api/v1/cotizaciones/" + cotizacionId + "/tomar", HttpMethod.POST,
+                new HttpEntity<>(headersConToken(otroTecnico)), JsonNode.class);
+        assertThat(tomada.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(tomada.getBody().get("asignadoA").get("nombre").asText()).isEqualTo("TECNICO Com");
+        assertThat(tomada.getBody().get("esEditable").asBoolean()).isTrue();
+
+        ResponseEntity<JsonNode> modificada = restTemplate.exchange(
+                "/api/v1/cotizaciones/" + cotizacionId + "/encabezado", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("proyecto", "Planta Sur"), headersConToken(otroTecnico)), JsonNode.class);
+        assertThat(modificada.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        JsonNode historial = restTemplate.exchange(
+                "/api/v1/cotizaciones/" + cotizacionId + "/historial", HttpMethod.GET,
+                new HttpEntity<>(headersConToken(comercialToken)), JsonNode.class).getBody();
+        assertThat(historial.findValuesAsText("evento"))
+                .startsWith("creacion")
+                .containsSubsequence("devolucion", "toma", "modificacion");
+        assertThat(historial.get(historial.size() - 1).get("usuario").asText()).isEqualTo("TECNICO Com");
+    }
+
+    @Test
+    @DisplayName("Mientras está en Comercial el técnico no puede modificarla → 409")
+    void enComercial_tecnicoNoPuedeModificar_retorna409() {
+        Integer cotizacionId = crearCotizacionEnPendientePrecio();
+
+        ResponseEntity<JsonNode> resp = restTemplate.exchange(
+                "/api/v1/cotizaciones/" + cotizacionId + "/encabezado", HttpMethod.PUT,
+                new HttpEntity<>(Map.of("proyecto", "Otro"), headersConToken(tecnicoToken)), JsonNode.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    @DisplayName("GET /dashboard arma los indicadores según el perfil")
+    void dashboard_segunPerfil() {
+        crearCotizacionEnPendientePrecio();
+
+        JsonNode deTecnico = restTemplate.exchange("/api/v1/dashboard", HttpMethod.GET,
+                new HttpEntity<>(headersConToken(tecnicoToken)), JsonNode.class).getBody();
+        assertThat(deTecnico.get("tecnico").get("enviadasMes").asInt()).isPositive();
+        assertThat(deTecnico.get("comercial").isNull()).isTrue();
+        assertThat(deTecnico.get("general").isNull()).isTrue();
+
+        JsonNode deComercial = restTemplate.exchange("/api/v1/dashboard", HttpMethod.GET,
+                new HttpEntity<>(headersConToken(comercialToken)), JsonNode.class).getBody();
+        assertThat(deComercial.get("comercial").get("pendientes")).isNotEmpty();
+        assertThat(deComercial.get("tecnico").isNull()).isTrue();
+
+        JsonNode deAdmin = restTemplate.exchange("/api/v1/dashboard", HttpMethod.GET,
+                new HttpEntity<>(headersConToken(adminToken)), JsonNode.class).getBody();
+        assertThat(deAdmin.get("general").get("porEstado").get("pendiente_precio").asInt()).isPositive();
+    }
+
+    @Test
+    @DisplayName("GET /sugerencias sin ofertas previas → lista vacía; TECNICO → 403")
+    void sugerencias_sinPrevias_listaVacia() {
+        Integer cotizacionId = crearCotizacionEnPendientePrecio();
+
+        ResponseEntity<JsonNode> resp = restTemplate.exchange(
+                "/api/v1/comercial/cotizaciones/" + cotizacionId + "/sugerencias", HttpMethod.GET,
+                new HttpEntity<>(headersConToken(comercialToken)), JsonNode.class);
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resp.getBody()).isEmpty();
+
+        ResponseEntity<JsonNode> deTecnico = restTemplate.exchange(
+                "/api/v1/comercial/cotizaciones/" + cotizacionId + "/sugerencias", HttpMethod.GET,
+                new HttpEntity<>(headersConToken(tecnicoToken)), JsonNode.class);
+        assertThat(deTecnico.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
     /**
      * Crea una cotización y la lleva a en_proceso_comercial guardando condiciones.
      */

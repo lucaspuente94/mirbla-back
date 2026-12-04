@@ -52,6 +52,9 @@ import java.util.stream.Collectors;
 public class ComercialService {
 
     private static final Logger log = LoggerFactory.getLogger(ComercialService.class);
+    private static final Set<String> ESTADOS_DEVOLVIBLES =
+            Set.of("pendiente_precio", "en_proceso_comercial", "lista_para_generar");
+    private static final String DESTINO_TODOS = "todos";
 
     private final CotizacionRepository cotizacionRepo;
     private final ItemRepository itemRepo;
@@ -149,6 +152,12 @@ public class ComercialService {
                 validez, condiciones, leyenda, nota, itemDtos);
     }
 
+    @Transactional(readOnly = true)
+    public List<PrecioSugerido> sugerenciasDePrecio(int cotizacionId, String emailActual) {
+        verificarComercialOAdmin(emailActual);
+        return precioItemRepo.sugerenciasPara(cotizacionId);
+    }
+
     // ── Guardar condiciones ───────────────────────────────────────────────────
 
     /**
@@ -163,6 +172,7 @@ public class ComercialService {
     public void guardarCondiciones(int cotizacionId, CondicionesComercialDto dto, String emailActual) {
         Cotizacion c = obtenerCotizacion(cotizacionId);
         verificarComercialOAdmin(emailActual);
+        exigirNoGenerada(c);
 
         OfertaComercial oferta = ofertaRepo.findByCotizacionId(cotizacionId)
                 .orElseGet(() -> {
@@ -207,6 +217,7 @@ public class ComercialService {
     public void guardarPrecios(int cotizacionId, List<PrecioItemDto> precios, String emailActual) {
         Cotizacion c = obtenerCotizacion(cotizacionId);
         verificarComercialOAdmin(emailActual);
+        exigirNoGenerada(c);
 
         OfertaComercial oferta = ofertaRepo.findByCotizacionId(cotizacionId)
                 .orElseGet(() -> {
@@ -295,31 +306,48 @@ public class ComercialService {
     // ── Devolver ──────────────────────────────────────────────────────────────
 
     /**
-     * Devuelve la cotización al técnico para revisión.
-     * Transiciona a {@code en_revision} y guarda el motivo.
+     * Devuelve la cotización al sector técnico: a quien la armó o a cualquier técnico que la tome.
+     * Transiciona a {@code en_revision}, guarda el motivo y marca los ítems a corregir.
      *
-     * @param cotizacionId id de la cotización
-     * @param motivo       motivo de la devolución; no puede ser blank
-     * @param emailActual  email del usuario autenticado
      * @throws IllegalArgumentException si el motivo es blank
+     * @throws ConflictException        si la oferta ya fue generada o todavía no llegó a Comercial
      */
     @Transactional
-    public void devolver(int cotizacionId, String motivo, String emailActual) {
-        if (motivo == null || motivo.isBlank()) {
+    public void devolver(int cotizacionId, DevolverRequestDto dto, String emailActual) {
+        if (dto == null || dto.motivo() == null || dto.motivo().isBlank()) {
             throw new IllegalArgumentException("El motivo de devolución no puede estar vacío");
         }
 
         Cotizacion c = obtenerCotizacion(cotizacionId);
         verificarComercialOAdmin(emailActual);
+        if (!ESTADOS_DEVOLVIBLES.contains(c.getEstado())) {
+            throw new ConflictException("No se puede devolver una cotización en estado " + c.getEstado());
+        }
+
+        boolean paraCualquiera = DESTINO_TODOS.equals(dto.destino());
+        Map<Integer, String> correcciones = new HashMap<>();
+        if (dto.items() != null) {
+            dto.items().forEach(i -> correcciones.put(i.itemId(), i.nota() == null ? "" : i.nota().trim()));
+        }
+        List<String> itemsMarcados = new ArrayList<>();
+        for (Item item : itemRepo.findByCotizacionIdOrderByOrden(cotizacionId)) {
+            item.setCorreccionPedida(correcciones.get(item.getId()));
+            if (correcciones.containsKey(item.getId())) {
+                itemsMarcados.add(item.getNumeroDisplay());
+            }
+        }
 
         String estadoAnterior = c.getEstado();
         c.setEstado("en_revision");
-        c.setMotivoDevolucion(motivo);
+        c.setMotivoDevolucion(dto.motivo());
+        c.setAsignadoA(paraCualquiera ? null : c.getCreadoPor());
         cotizacionRepo.save(c);
 
-        registrarAuditoria(c, emailActual, "devolucion", estadoAnterior, "en_revision",
-                Map.of("motivo", motivo));
-        log.info("Cotización id={} devuelta a en_revision por {}. Motivo: {}", cotizacionId, emailActual, motivo);
+        registrarAuditoria(c, emailActual, "devolucion", estadoAnterior, "en_revision", Map.of(
+                "motivo", dto.motivo(),
+                "destino", paraCualquiera ? DESTINO_TODOS : c.getCreadoPor().getNombre(),
+                "items", itemsMarcados));
+        log.info("Cotización id={} devuelta a en_revision por {}", cotizacionId, emailActual);
     }
 
     // ── Helpers privados ─────────────────────────────────────────────────────
@@ -327,6 +355,13 @@ public class ComercialService {
     private Cotizacion obtenerCotizacion(int id) {
         return cotizacionRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Cotización no encontrada: " + id));
+    }
+
+    private void exigirNoGenerada(Cotizacion c) {
+        if ("generada".equals(c.getEstado())) {
+            throw new ConflictException(
+                    "La oferta ya fue generada y queda como se emitió. Para cambiarla creá una nueva revisión.");
+        }
     }
 
     private void verificarComercialOAdmin(String emailActual) {

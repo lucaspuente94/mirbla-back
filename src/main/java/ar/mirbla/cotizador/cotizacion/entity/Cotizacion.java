@@ -72,6 +72,9 @@ public class Cotizacion {
     @Column(name = "contacto_id")
     private Integer contactoId;
 
+    @Column(length = 150)
+    private String contacto;
+
     @Column(length = 200)
     private String proyecto;
 
@@ -99,6 +102,12 @@ public class Cotizacion {
 
     @Column(name = "motivo_devolucion", columnDefinition = "text")
     private String motivoDevolucion;
+
+    @Column(name = "pdf_tecnico_generado")
+    private String pdfTecnicoGenerado;
+
+    @Column(name = "pdf_comercial_generado")
+    private String pdfComercialGenerado;
 
     @Column(name = "snapshot_generado_at")
     private OffsetDateTime snapshotGeneradoAt;

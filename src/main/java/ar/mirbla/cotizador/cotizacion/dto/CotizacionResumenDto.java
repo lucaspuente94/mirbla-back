@@ -22,7 +22,8 @@ public record CotizacionResumenDto(
         UsuarioRefDto creadoPor,
         long itemsCount,
         OffsetDateTime actualizadoAt,
-        String motivoDevolucion
+        String motivoDevolucion,
+        UsuarioRefDto asignadoA
 ) {
     public record ClienteRefDto(Integer id, String razonSocial) {}
     public record UsuarioRefDto(Integer id, String nombre) {}

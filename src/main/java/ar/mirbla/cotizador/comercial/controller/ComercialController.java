@@ -58,6 +58,11 @@ public class ComercialController {
      * @param principal usuario autenticado
      * @return 204 No Content
      */
+    @GetMapping("/{id}/sugerencias")
+    public List<PrecioSugerido> sugerencias(@PathVariable Integer id, Principal principal) {
+        return comercialService.sugerenciasDePrecio(id, principal.getName());
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<Void> guardarCondiciones(
             @PathVariable Integer id,
@@ -103,17 +108,16 @@ public class ComercialController {
      * Devuelve la cotización al técnico con un motivo de revisión.
      *
      * @param id        id de la cotización
-     * @param body      mapa con la clave {@code motivo}
+     * @param dto       motivo, a quién se deriva y los ítems a corregir
      * @param principal usuario autenticado
      * @return 204 No Content; 400 si el motivo es blank
      */
     @PostMapping("/{id}/devolver")
     public ResponseEntity<Void> devolver(
             @PathVariable Integer id,
-            @RequestBody Map<String, String> body,
+            @RequestBody DevolverRequestDto dto,
             Principal principal) {
-        String motivo = body != null ? body.get("motivo") : null;
-        comercialService.devolver(id, motivo, principal.getName());
+        comercialService.devolver(id, dto, principal.getName());
         return ResponseEntity.noContent().build();
     }
 }
