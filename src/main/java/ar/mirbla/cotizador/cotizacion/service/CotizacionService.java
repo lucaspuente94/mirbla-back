@@ -862,7 +862,7 @@ public class CotizacionService {
                 c.getId(), c.getReferenciaInterna(), c.getPrNumero(), c.getRevision(),
                 c.getFecha(), c.getEstado(), c.getTipoPropuesta(), c.getAlcance(),
                 clienteRef, clienteFinalRef, c.getProyecto(), esEditable, creadoPorRef,
-                itemsCount, c.getActualizadoAt());
+                itemsCount, c.getActualizadoAt(), motivoVigente(c));
     }
 
     private CotizacionDetalleDto toDetalleDto(Cotizacion c, String emailActual) {
@@ -908,7 +908,12 @@ public class CotizacionService {
                 c.getUnidadPresion(), c.getUnidadCaudal(), c.getCondiciones(),
                 esEditable, creadoPorRef,
                 itemDtos, notaDtos,
-                c.getCreadoAt(), c.getActualizadoAt());
+                c.getCreadoAt(), c.getActualizadoAt(), motivoVigente(c));
+    }
+
+    /** El motivo queda guardado después del reenvío; solo se informa mientras la cotización sigue devuelta. */
+    private String motivoVigente(Cotizacion c) {
+        return "en_revision".equals(c.getEstado()) ? c.getMotivoDevolucion() : null;
     }
 
     private CotizacionDetalleDto.ItemDetalleDto toItemDetalleDto(Item item) {

@@ -21,7 +21,8 @@ public record CotizacionResumenDto(
         boolean esEditable,
         UsuarioRefDto creadoPor,
         long itemsCount,
-        OffsetDateTime actualizadoAt
+        OffsetDateTime actualizadoAt,
+        String motivoDevolucion
 ) {
     public record ClienteRefDto(Integer id, String razonSocial) {}
     public record UsuarioRefDto(Integer id, String nombre) {}

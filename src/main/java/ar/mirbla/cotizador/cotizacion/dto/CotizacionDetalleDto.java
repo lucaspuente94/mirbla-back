@@ -35,7 +35,8 @@ public record CotizacionDetalleDto(
         List<ItemDetalleDto> items,
         List<NotaDto> notas,
         OffsetDateTime creadoAt,
-        OffsetDateTime actualizadoAt
+        OffsetDateTime actualizadoAt,
+        String motivoDevolucion
 ) {
 
     public record ItemDetalleDto(
