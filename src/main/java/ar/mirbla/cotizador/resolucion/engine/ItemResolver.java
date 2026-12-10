@@ -387,7 +387,8 @@ public class ItemResolver {
     }
 
     private String codigoDePosicion(OpcionSistemaDto opcion) {
-        return codigoPadre(opcion).codigo();
+        OpcionSistemaDto p = codigoPadre(opcion);
+        return p != null ? p.codigo() : opcion.codigo();
     }
 
     /** Sección de la oferta con la descripción comercial de lo elegido en la posición. */
@@ -575,7 +576,7 @@ public class ItemResolver {
         if (v == null) return def;
         if (isNuevoFormato(v)) {
             return seleccionadas(v).stream()
-                    .map(o -> codigoPadre(o).valorNumerico())
+                    .map(o -> { OpcionSistemaDto p = codigoPadre(o); return p != null ? p.valorNumerico() : null; })
                     .filter(Objects::nonNull)
                     .findFirst().orElse(def);
         }

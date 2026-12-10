@@ -13,6 +13,8 @@ import java.util.List;
  * @param detallePuntual       texto libre del vendedor; puede ser null
  * @param bloques              bloques resueltos incluidos del ítem
  * @param codigoConfiguracion  código de nomenclador generado; puede ser null
+ * @param imagenUrl            data URI base64 de la imagen adjunta; null si no hay imagen o si el adjunto es un PDF
+ * @param imagenClave          clave R2 del adjunto (imagen o PDF); null si no hay adjunto
  */
 public record ItemPdfDto(
         String etiqueta,
@@ -22,5 +24,7 @@ public record ItemPdfDto(
         String tag,
         String detallePuntual,
         List<BloquePdfDto> bloques,
-        String codigoConfiguracion
+        String codigoConfiguracion,
+        String imagenUrl,
+        String imagenClave
 ) {}

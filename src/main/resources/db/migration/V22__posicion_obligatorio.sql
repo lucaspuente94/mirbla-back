@@ -1,0 +1,1 @@
+ALTER TABLE nomenclador_posicion ADD COLUMN obligatorio BOOLEAN NOT NULL DEFAULT FALSE;

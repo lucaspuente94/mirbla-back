@@ -23,5 +23,7 @@ public record AgregarItemRequestDto(
         BombaInputDto bomba,
         Map<String, Object> campos,
         List<String> bloquesExcluidos,
-        Map<String, String> detallesBloque
+        Map<String, String> detallesBloque,
+        Map<String, String> textosEditados,
+        String imagenClave
 ) {}

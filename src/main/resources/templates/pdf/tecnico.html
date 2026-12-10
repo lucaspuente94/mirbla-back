@@ -89,6 +89,9 @@
     .garantia { margin-top: 16px; padding-top: 12px; border-top: 1px solid #E2E5EB; font-size: 10.5px; color: #6B7385; line-height: 1.7; page-break-inside: avoid; }
     .garantia strong { color: #232B3B; }
     .garantia em { font-style: italic; }
+
+    .item-imagen { margin-top: 12px; page-break-inside: avoid; text-align: center; }
+    .item-imagen-img { max-width: 100%; max-height: 240px; display: inline-block; }
   </style>
 </head>
 <body>
@@ -169,6 +172,9 @@
 
     <p class="kv" th:if="${item.cantidad() > 1}"><strong>Cantidad:</strong> <span th:text="${item.cantidad() + ' unidades'}"></span></p>
     <p class="parrafo parrafo--detalle" th:if="${item.detallePuntual() != null and !item.detallePuntual().isEmpty()}"><strong class="detalle-rotulo">Aclaración: </strong><th:block th:each="s : ${enfasis.tramos(item.detallePuntual())}"><strong th:if="${s.negrita()}" th:text="${s.texto()}"></strong><span th:unless="${s.negrita()}" th:text="${s.texto()}"></span></th:block></p>
+    <div class="item-imagen" th:if="${item.imagenUrl() != null}">
+      <img th:src="${item.imagenUrl()}" class="item-imagen-img" alt="" />
+    </div>
   </th:block>
 
   <th:block th:if="${!notas.isEmpty()}">

@@ -26,6 +26,8 @@ public record CotizacionDetalleDto(
         String proyecto,
         String introGenerada,
         String textoPuenteGenerado,
+        String introEditada,
+        String textoPuenteEditado,
         boolean garantiaIncluida,
         boolean garantiaManual,
         String unidadPresion,
@@ -61,7 +63,9 @@ public record CotizacionDetalleDto(
             Map<String, String> opciones,
             Map<String, Object> campos,
             List<BloqueResueltoDetalleDto> bloques,
-            String correccionPedida
+            String correccionPedida,
+            String imagenClave,
+            String imagenUrl
     ) {}
 
     public record BloqueResueltoDetalleDto(
@@ -72,7 +76,9 @@ public record CotizacionDetalleDto(
             boolean incluido,
             String textoResuelto,
             String detallePuntual,
-            String flags
+            String flags,
+            String textoEditado,
+            boolean esEditado
     ) {}
 
     public record NotaDto(

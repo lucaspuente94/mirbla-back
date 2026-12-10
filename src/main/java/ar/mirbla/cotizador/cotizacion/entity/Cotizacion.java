@@ -100,6 +100,12 @@ public class Cotizacion {
     @Column(nullable = false, columnDefinition = "jsonb")
     private List<Map<String, Object>> condiciones = new ArrayList<>();
 
+    @Column(name = "intro_editada", columnDefinition = "text")
+    private String introEditada;
+
+    @Column(name = "texto_puente_editado", columnDefinition = "text")
+    private String textoPuenteEditado;
+
     @Column(name = "motivo_devolucion", columnDefinition = "text")
     private String motivoDevolucion;
 

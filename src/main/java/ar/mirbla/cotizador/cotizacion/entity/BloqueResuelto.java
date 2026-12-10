@@ -51,4 +51,7 @@ public class BloqueResuelto {
 
     @Column(name = "snapshot_at")
     private OffsetDateTime snapshotAt;
+
+    @Column(name = "texto_editado", columnDefinition = "text")
+    private String textoEditado;
 }

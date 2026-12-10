@@ -17,6 +17,7 @@ import ar.mirbla.cotizador.resolucion.dto.ItemResueltoDto;
 import ar.mirbla.cotizador.resolucion.dto.UnidadesDto;
 import ar.mirbla.cotizador.resolucion.engine.NumeracionService;
 import ar.mirbla.cotizador.resolucion.service.ResolucionService;
+import ar.mirbla.cotizador.imagen.service.R2StorageService;
 import ar.mirbla.cotizador.shared.exception.ConflictException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -78,6 +79,7 @@ public class CotizacionService {
     private final NumeracionService numeracionService;
     private final IntroService introService;
     private final ObjectMapper objectMapper;
+    private final R2StorageService r2StorageService;
 
     public CotizacionService(
             CotizacionRepository cotizacionRepo,
@@ -92,7 +94,8 @@ public class CotizacionService {
             ResolucionService resolucionService,
             NumeracionService numeracionService,
             IntroService introService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            R2StorageService r2StorageService
     ) {
         this.cotizacionRepo = cotizacionRepo;
         this.itemRepo = itemRepo;
@@ -107,6 +110,7 @@ public class CotizacionService {
         this.numeracionService = numeracionService;
         this.introService = introService;
         this.objectMapper = objectMapper;
+        this.r2StorageService = r2StorageService;
     }
 
     // ── Crear cotización ─────────────────────────────────────────────────────
@@ -286,6 +290,7 @@ public class CotizacionService {
         item.setCantidad(dto.cantidad() > 0 ? dto.cantidad() : 1);
         item.setTag(dto.tag());
         item.setDetallePuntual(dto.detallePuntual());
+        item.setImagenUrl(dto.imagenClave());
         item.setCampos(dto.campos() != null ? dto.campos() : Map.of());
         aplicarResuelto(item, resuelto);
 
@@ -300,7 +305,7 @@ public class CotizacionService {
         itemRepo.save(item);
         agregarOpciones(item, dto.opciones());
 
-        guardarBloquesResueltos(item, resuelto, AjustesBloques.de(dto));
+        guardarBloquesResueltos(item, resuelto, AjustesBloques.de(dto), dto.textosEditados());
         renumerarItems(cotizacionId);
         cotizacionRepo.save(c);
 
@@ -332,6 +337,7 @@ public class CotizacionService {
         item.setCantidad(dto.cantidad() > 0 ? dto.cantidad() : item.getCantidad());
         item.setTag(dto.tag());
         item.setDetallePuntual(dto.detallePuntual());
+        if (dto.imagenClave() != null) item.setImagenUrl(dto.imagenClave());
         if (dto.campos() != null) item.setCampos(dto.campos());
         aplicarResuelto(item, resuelto);
 
@@ -347,7 +353,7 @@ public class CotizacionService {
         item.getBloquesResueltos().clear();
         itemRepo.saveAndFlush(item);
         agregarOpciones(item, dto.opciones());
-        guardarBloquesResueltos(item, resuelto, AjustesBloques.de(dto));
+        guardarBloquesResueltos(item, resuelto, AjustesBloques.de(dto), dto.textosEditados());
         renumerarItems(cotizacionId);
         cotizacionRepo.save(c);
         return toDetalleDto(c, emailActual);
@@ -752,7 +758,7 @@ public class CotizacionService {
                     ItemResueltoDto resuelto = resolucionService.resolverItem(input, "");
                     aplicarResuelto(nuevoItem, resuelto);
                     itemRepo.save(nuevoItem);
-                    guardarBloquesResueltos(nuevoItem, resuelto, AjustesBloques.de(itemOrigen));
+                    guardarBloquesResueltos(nuevoItem, resuelto, AjustesBloques.de(itemOrigen), null);
                 } catch (Exception e) {
                     log.warn("No se pudo re-resolver ítem plantilla={}: {}", nuevoItem.getPlantillaId(), e.getMessage());
                 }
@@ -851,7 +857,8 @@ public class CotizacionService {
         }
     }
 
-    private void guardarBloquesResueltos(Item item, ItemResueltoDto resuelto, AjustesBloques ajustes) {
+    private void guardarBloquesResueltos(Item item, ItemResueltoDto resuelto, AjustesBloques ajustes,
+                                         Map<String, String> textosEditados) {
         if (resuelto.bloques() == null) return;
         // Solo se guardan las secciones que llegan al documento; el resto del catálogo no se imprime.
         List<BloqueResueltoDto> impresos = resuelto.bloques().stream()
@@ -872,6 +879,10 @@ public class CotizacionService {
             String flags = construirFlags(bloqueDto.flagAConfirmar(),
                     bloqueDto.flagNotaImportante(), bloqueDto.flagDesvio());
             br.setFlags(flags);
+            if (textosEditados != null) {
+                String textoEditado = textosEditados.get(bloqueDto.bloqueId());
+                br.setTextoEditado(textoEditado == null || textoEditado.isBlank() ? null : textoEditado);
+            }
             item.getBloquesResueltos().add(br);
         }
         itemRepo.save(item);
@@ -992,7 +1003,10 @@ public class CotizacionService {
                 c.getFecha(), c.getCiudad(), c.getEstado(), c.getTipoPropuesta(), c.getAlcance(),
                 clienteRef, clienteFinalRef, c.getContactoId(), c.getContacto(),
                 c.getAsignadoA() != null ? c.getAsignadoA().getId() : null,
-                c.getProyecto(), introService.generarIntro(c), introService.generarTextoPuente(c, items),
+                c.getProyecto(),
+                c.getIntroEditada() != null ? c.getIntroEditada() : introService.generarIntro(c),
+                c.getTextoPuenteEditado() != null ? c.getTextoPuenteEditado() : introService.generarTextoPuente(c, items),
+                c.getIntroEditada(), c.getTextoPuenteEditado(),
                 c.isGarantiaIncluida(), c.isGarantiaManual(),
                 c.getUnidadPresion(), c.getUnidadCaudal(), c.getCondiciones(),
                 esEditable, creadoPorRef,
@@ -1010,6 +1024,45 @@ public class CotizacionService {
         return "en_revision".equals(c.getEstado()) ? c.getMotivoDevolucion() : null;
     }
 
+    // ── Edición de texto ─────────────────────────────────────────────────────
+
+    /**
+     * Actualiza o limpia el texto editado de un bloque resuelto.
+     * {@code textoEditado == null} restaura el texto original del catálogo.
+     */
+    @Transactional
+    public void editarBloque(Integer cotId, Integer bloqueResueltoId, String textoEditado, String emailActual) {
+        Cotizacion c = obtenerCotizacion(cotId);
+        verificarPermiso(c, emailActual);
+        BloqueResuelto br = bloqueResueltoRepo.findById(bloqueResueltoId)
+                .orElseThrow(() -> new NoSuchElementException("BloqueResuelto no encontrado: " + bloqueResueltoId));
+        // Verificar que el bloque pertenece a esta cotización vía su ítem.
+        Item item = itemRepo.findById(br.getItemId())
+                .orElseThrow(() -> new NoSuchElementException("Ítem no encontrado: " + br.getItemId()));
+        if (!item.getCotizacionId().equals(cotId)) {
+            throw new IllegalArgumentException("El bloque no pertenece a la cotización indicada");
+        }
+        br.setTextoEditado(textoEditado == null || textoEditado.isBlank() ? null : textoEditado);
+        bloqueResueltoRepo.save(br);
+    }
+
+    /**
+     * Actualiza o limpia los textos de intro y/o texto puente de la cotización.
+     * {@code null} restaura el texto generado automáticamente.
+     */
+    @Transactional
+    public void editarTextosCotizacion(Integer cotId, String introEditada, String textoPuenteEditado, String emailActual) {
+        Cotizacion c = obtenerCotizacion(cotId);
+        verificarPermiso(c, emailActual);
+        if (introEditada != null) {
+            c.setIntroEditada(introEditada.isBlank() ? null : introEditada);
+        }
+        if (textoPuenteEditado != null) {
+            c.setTextoPuenteEditado(textoPuenteEditado.isBlank() ? null : textoPuenteEditado);
+        }
+        cotizacionRepo.save(c);
+    }
+
     private CotizacionDetalleDto.ItemDetalleDto toItemDetalleDto(Item item) {
         Map<String, String> opciones = new LinkedHashMap<>();
         item.getOpciones().forEach(op -> opciones.put(op.getEjeId(), op.getValorEjeId()));
@@ -1019,8 +1072,12 @@ public class CotizacionService {
                         .map(br -> new CotizacionDetalleDto.BloqueResueltoDetalleDto(
                                 br.getId(), br.getBloqueId(), br.getTitulo(), br.getOrden(),
                                 br.isIncluido(), br.getTextoResuelto(),
-                                br.getDetallePuntual(), br.getFlags()))
+                                br.getDetallePuntual(), br.getFlags(),
+                                br.getTextoEditado(), br.getTextoEditado() != null))
                         .toList();
+
+        String imagenClave = item.getImagenUrl();
+        String imagenPreviewUrl = presignedUrlParaItem(imagenClave);
 
         return new CotizacionDetalleDto.ItemDetalleDto(
                 item.getId(), item.getOrden(), item.getNumeroDisplay(), item.getRelacion(),
@@ -1029,6 +1086,17 @@ public class CotizacionService {
                 item.getTag(), item.getDetallePuntual(), item.getCodigoConfiguracionGenerado(),
                 item.getBombaFamiliaId(), item.getBombaModeloId(),
                 item.getBombaGolpes(), item.getBombaCabezalCodigo(),
-                opciones, item.getCampos(), bloques, item.getCorreccionPedida());
+                opciones, item.getCampos(), bloques, item.getCorreccionPedida(),
+                imagenClave, imagenPreviewUrl);
+    }
+
+    private String presignedUrlParaItem(String clave) {
+        if (clave == null || clave.isBlank() || !r2StorageService.estaConfigurado()) return null;
+        try {
+            return r2StorageService.generarPresignedUrl(clave, 3_600L);
+        } catch (Exception e) {
+            log.warn("No se pudo generar presigned URL para imagen '{}': {}", clave, e.getMessage());
+            return null;
+        }
     }
 }

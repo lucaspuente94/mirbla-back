@@ -16,5 +16,6 @@ public record PlantillaRequestDto(
         String formulaCodigoConfig,
         String formulaIntro,
         String camposAdicionales,
-        Boolean soportaEquipos
+        Boolean soportaEquipos,
+        Boolean mandatorio
 ) {}

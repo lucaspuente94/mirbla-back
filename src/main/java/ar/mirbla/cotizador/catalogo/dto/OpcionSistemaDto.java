@@ -19,5 +19,6 @@ public record OpcionSistemaDto(
         Integer valorNumerico,
         short orden,
         String seleccion,
+        boolean obligatorio,
         List<OpcionSistemaDto> hijos
 ) {}

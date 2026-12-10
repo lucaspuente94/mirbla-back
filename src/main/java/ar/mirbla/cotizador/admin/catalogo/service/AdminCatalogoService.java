@@ -686,5 +686,6 @@ public class AdminCatalogoService {
         if (dto.formulaIntro() != null) p.setFormulaIntro(dto.formulaIntro());
         if (dto.camposAdicionales() != null) p.setCamposAdicionales(dto.camposAdicionales());
         if (dto.soportaEquipos() != null) p.setSoportaEquipos(dto.soportaEquipos());
+        if (dto.mandatorio() != null) p.setMandatorio(dto.mandatorio());
     }
 }

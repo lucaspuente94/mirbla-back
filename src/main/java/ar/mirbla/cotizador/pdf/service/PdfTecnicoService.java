@@ -8,6 +8,7 @@ import ar.mirbla.cotizador.catalogo.entity.Bloque;
 import ar.mirbla.cotizador.catalogo.repository.BloqueRepository;
 import ar.mirbla.cotizador.cotizacion.entity.*;
 import ar.mirbla.cotizador.cotizacion.repository.*;
+import ar.mirbla.cotizador.imagen.service.R2StorageService;
 import ar.mirbla.cotizador.cotizacion.service.IntroService;
 import ar.mirbla.cotizador.pdf.dto.BloquePdfDto;
 import ar.mirbla.cotizador.pdf.dto.ItemPdfDto;
@@ -68,6 +69,7 @@ public class PdfTecnicoService {
     private final ClienteRepository clienteRepo;
     private final ClienteFinalRepository clienteFinalRepo;
     private final StorageService storageService;
+    private final R2StorageService r2StorageService;
     private final SpringTemplateEngine templateEngine;
     private final ObjectMapper objectMapper;
     private final IntroService introService;
@@ -83,6 +85,7 @@ public class PdfTecnicoService {
             ClienteRepository clienteRepo,
             ClienteFinalRepository clienteFinalRepo,
             StorageService storageService,
+            R2StorageService r2StorageService,
             SpringTemplateEngine templateEngine,
             ObjectMapper objectMapper,
             IntroService introService) {
@@ -95,6 +98,7 @@ public class PdfTecnicoService {
         this.clienteRepo = clienteRepo;
         this.clienteFinalRepo = clienteFinalRepo;
         this.storageService = storageService;
+        this.r2StorageService = r2StorageService;
         this.templateEngine = templateEngine;
         this.objectMapper = objectMapper;
         this.introService = introService;
@@ -222,6 +226,9 @@ public class PdfTecnicoService {
                 .map(br -> toBloquePdfDto(br, titulosBloque))
                 .toList();
 
+        String clave = item.getImagenUrl();
+        String imagenDataUri = cargarImagenComoDataUri(clave);
+
         return new ItemPdfDto(
                 item.getNumeroDisplay() != null ? item.getNumeroDisplay() : "",
                 titulo,
@@ -230,7 +237,30 @@ public class PdfTecnicoService {
                 item.getTag(),
                 item.getDetallePuntual(),
                 bloqueDtos,
-                item.getCodigoConfiguracionGenerado());
+                item.getCodigoConfiguracionGenerado(),
+                imagenDataUri,
+                clave);
+    }
+
+    private String cargarImagenComoDataUri(String clave) {
+        if (clave == null || clave.isBlank() || !r2StorageService.estaConfigurado()) return null;
+        try {
+            byte[] bytes = r2StorageService.obtenerBytes(clave);
+            String mediaType = mediaTypeDe(clave);
+            return "data:" + mediaType + ";base64," + Base64.getEncoder().encodeToString(bytes);
+        } catch (Exception e) {
+            log.warn("No se pudo cargar imagen para PDF '{}': {}", clave, e.getMessage());
+            return null;
+        }
+    }
+
+    private static String mediaTypeDe(String clave) {
+        String lower = clave.toLowerCase();
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".webp")) return "image/webp";
+        return "image/jpeg";
     }
 
     private BloquePdfDto toBloquePdfDto(BloqueResuelto br, Map<String, String> titulosBloque) {

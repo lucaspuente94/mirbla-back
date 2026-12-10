@@ -162,7 +162,7 @@ public class NomencladorExcelService {
         NomencladorPosicion actual = posicionRepo.findById(id).orElseThrow(() -> new NoSuchElementException(
                 "no existe la posición " + id + " (las posiciones nuevas se crean desde la pantalla)"));
         PosicionRequestDto dto = validar(new PosicionRequestDto(celdas.get(1), celdas.get(2).toLowerCase(),
-                esSi(celdas.get(3))));
+                esSi(celdas.get(3)), actual.isObligatorio()));
         if (dto.etiqueta().equals(actual.getEtiqueta()) && dto.seleccion().equals(actual.getSeleccion())
                 && dto.activo() == actual.isActivo()) {
             return Resultado.SIN_CAMBIOS;

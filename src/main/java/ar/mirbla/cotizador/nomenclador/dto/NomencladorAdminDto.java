@@ -16,6 +16,7 @@ public record NomencladorAdminDto(
             String etiqueta,
             String seleccion,
             boolean activo,
+            boolean obligatorio,
             List<CodigoDto> codigos
     ) {}
 

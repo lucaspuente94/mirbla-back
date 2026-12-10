@@ -25,5 +25,6 @@ public record ItemComercialDto(
         String relacion,
         BigDecimal precioUnitario,
         boolean incluidoEnTotal,
-        BigDecimal subtotal
+        BigDecimal subtotal,
+        BigDecimal bonificacionPct
 ) {}

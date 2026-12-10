@@ -140,13 +140,25 @@ public class PdfComercialService {
         // Construir filas de la tabla con solo ítems que tienen precio_unitario != null e incluido_en_total=true
         List<Map<String, Object>> filasTabla = new ArrayList<>();
         BigDecimal subtotalSinIva = BigDecimal.ZERO;
+        boolean hasBonificaciones = false;
 
         for (Item item : items) {
             PrecioItem pi = preciosPorItemId.get(item.getId());
             if (pi == null || pi.getPrecioUnitario() == null) continue;
             if (!pi.isIncluidoEnTotal()) continue;
 
-            BigDecimal subtotal = pi.getPrecioUnitario()
+            BigDecimal precioUnitario = pi.getPrecioUnitario();
+            BigDecimal bonifPct = pi.getBonificacionPct();
+            BigDecimal precioNeto = precioUnitario;
+
+            if (bonifPct != null && bonifPct.compareTo(BigDecimal.ZERO) > 0) {
+                hasBonificaciones = true;
+                precioNeto = precioUnitario
+                        .multiply(BigDecimal.ONE.subtract(bonifPct.divide(new BigDecimal("100"), 10, RoundingMode.HALF_UP)))
+                        .setScale(2, RoundingMode.HALF_UP);
+            }
+
+            BigDecimal subtotal = precioNeto
                     .multiply(BigDecimal.valueOf(item.getCantidad()))
                     .setScale(2, RoundingMode.HALF_UP);
             subtotalSinIva = subtotalSinIva.add(subtotal);
@@ -164,15 +176,29 @@ public class PdfComercialService {
             fila.put("numeroDisplay", item.getNumeroDisplay() != null ? item.getNumeroDisplay() : "");
             fila.put("descripcion", descripcion);
             fila.put("cantidad", item.getCantidad());
-            fila.put("precioUnitario", pi.getPrecioUnitario());
+            fila.put("precioUnitario", precioUnitario);
+            fila.put("bonificacionPct", bonifPct);
+            fila.put("precioNeto", precioNeto);
             fila.put("subtotal", subtotal);
             filasTabla.add(fila);
         }
 
-        BigDecimal ivaMonto = subtotalSinIva
+        // Bonificación general aplicada al subtotal antes del IVA
+        BigDecimal bonifGeneralPct = oferta.getBonificacionGeneralPct();
+        BigDecimal descuentoGeneralMonto = BigDecimal.ZERO;
+        BigDecimal subtotalConBonifGeneral = subtotalSinIva;
+
+        if (bonifGeneralPct != null && bonifGeneralPct.compareTo(BigDecimal.ZERO) > 0) {
+            descuentoGeneralMonto = subtotalSinIva
+                    .multiply(bonifGeneralPct.divide(new BigDecimal("100"), 10, RoundingMode.HALF_UP))
+                    .setScale(2, RoundingMode.HALF_UP);
+            subtotalConBonifGeneral = subtotalSinIva.subtract(descuentoGeneralMonto);
+        }
+
+        BigDecimal ivaMonto = subtotalConBonifGeneral
                 .multiply(oferta.getIvaPct().divide(new BigDecimal("100"), 10, RoundingMode.HALF_UP))
                 .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal totalConIva = subtotalSinIva.add(ivaMonto);
+        BigDecimal totalConIva = subtotalConBonifGeneral.add(ivaMonto);
 
         String clienteNombre = c.getClienteId() != null
                 ? clienteRepo.findById(c.getClienteId()).map(Cliente::getRazonSocial).orElse("")
@@ -198,7 +224,11 @@ public class PdfComercialService {
         ctx.setVariable("clienteFinalNombre", clienteFinalNombre);
         ctx.setVariable("fechaDisplay", c.getFecha() != null ? c.getFecha().format(FECHA_DISPLAY) : "");
         ctx.setVariable("filas", filasTabla);
+        ctx.setVariable("hasBonificaciones", hasBonificaciones);
         ctx.setVariable("subtotalSinIva", subtotalSinIva);
+        ctx.setVariable("bonifGeneralPct", bonifGeneralPct);
+        ctx.setVariable("descuentoGeneralMonto", descuentoGeneralMonto);
+        ctx.setVariable("subtotalConBonifGeneral", subtotalConBonifGeneral);
         ctx.setVariable("ivaMonto", ivaMonto);
         ctx.setVariable("totalConIva", totalConIva);
         ctx.setVariable("validezFecha", validezFecha);

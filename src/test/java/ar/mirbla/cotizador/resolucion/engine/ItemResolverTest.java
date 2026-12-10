@@ -149,7 +149,7 @@ class ItemResolverTest {
                 List.of("bomba", "caracteristicas", "motor"),
                 List.of("FA"),
                 Map.of(),
-                false
+                false, false
         );
     }
 

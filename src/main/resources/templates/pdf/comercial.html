@@ -94,6 +94,8 @@
     .items .num { color: #C0392B; font-weight: bold; white-space: nowrap; }
     .items .der { text-align: right; white-space: nowrap; }
     .items .importe { font-weight: bold; color: #1e293b; }
+    .items .bonif-pct { color: #9A6A00; font-size: 8.5pt; }
+    .bonif-desc { color: #C0392B; }
     .vacio { text-align: center; color: #9AA1B0; }
 
     .totales { margin-top: 10pt; page-break-inside: avoid; }
@@ -204,9 +206,11 @@
     <thead>
       <tr>
         <th style="width:9%">Ítem</th>
-        <th style="width:43%">Descripción</th>
+        <th th:attr="style=${hasBonificaciones} ? 'width:36%' : 'width:43%'">Descripción</th>
         <th style="width:8%;text-align:right">Cant.</th>
-        <th style="width:22%;text-align:right">Precio unitario</th>
+        <th th:if="${hasBonificaciones}" style="width:12%;text-align:right">P. lista</th>
+        <th th:if="${hasBonificaciones}" style="width:7%;text-align:right">Bonif.</th>
+        <th th:attr="style=${hasBonificaciones} ? 'width:10%;text-align:right' : 'width:22%;text-align:right'">Precio unit.</th>
         <th style="width:18%;text-align:right">Importe</th>
       </tr>
     </thead>
@@ -215,11 +219,13 @@
         <td class="num" th:text="${fila.numeroDisplay}"></td>
         <td th:text="${fila.descripcion}"></td>
         <td class="der" th:text="${fila.cantidad}"></td>
-        <td class="der" th:text="${#numbers.formatDecimal(fila.precioUnitario, 1, 'COMMA', 2, 'POINT')}"></td>
+        <td th:if="${hasBonificaciones}" class="der" th:text="${fila.bonificacionPct != null ? #numbers.formatDecimal(fila.precioUnitario, 1, 'COMMA', 2, 'POINT') : ''}"></td>
+        <td th:if="${hasBonificaciones}" class="der bonif-pct" th:text="${fila.bonificacionPct != null ? fila.bonificacionPct + '%' : ''}"></td>
+        <td class="der" th:text="${#numbers.formatDecimal(fila.precioNeto, 1, 'COMMA', 2, 'POINT')}"></td>
         <td class="der importe" th:text="${#numbers.formatDecimal(fila.subtotal, 1, 'COMMA', 2, 'POINT')}"></td>
       </tr>
       <tr th:if="${filas.isEmpty()}">
-        <td colspan="5" class="vacio">Sin ítems con precio</td>
+        <td th:attr="colspan=${hasBonificaciones} ? '7' : '5'" class="vacio">Sin ítems con precio</td>
       </tr>
     </tbody>
   </table>
@@ -229,6 +235,14 @@
       <tr>
         <td class="t-rotulo">Subtotal</td>
         <td class="t-valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(subtotalSinIva, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr th:if="${bonifGeneralPct != null and descuentoGeneralMonto.compareTo(#numbers.parseDecimal('0', 1, 'POINT')) > 0}">
+        <td class="t-rotulo" th:text="${'Bonif. gral. (' + bonifGeneralPct + '%)'}"></td>
+        <td class="t-valor bonif-desc" th:text="${'− ' + oferta.moneda + ' ' + #numbers.formatDecimal(descuentoGeneralMonto, 1, 'COMMA', 2, 'POINT')}"></td>
+      </tr>
+      <tr th:if="${bonifGeneralPct != null and descuentoGeneralMonto.compareTo(#numbers.parseDecimal('0', 1, 'POINT')) > 0}">
+        <td class="t-rotulo">Subtotal c/bonif.</td>
+        <td class="t-valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(subtotalConBonifGeneral, 1, 'COMMA', 2, 'POINT')}"></td>
       </tr>
       <tr>
         <td class="t-rotulo" th:text="${'IVA (' + oferta.ivaPct + '%)'}"></td>

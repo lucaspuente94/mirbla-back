@@ -36,4 +36,7 @@ public class PrecioItem {
 
     @Column(name = "incluido_en_total", nullable = false)
     private boolean incluidoEnTotal = true;
+
+    @Column(name = "bonificacion_pct", precision = 5, scale = 2)
+    private BigDecimal bonificacionPct;
 }

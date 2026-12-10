@@ -58,6 +58,9 @@ public class OfertaComercial {
     @Column(name = "nota_comercial", columnDefinition = "text")
     private String notaComercial;
 
+    @Column(name = "bonificacion_general_pct", precision = 5, scale = 2)
+    private BigDecimal bonificacionGeneralPct;
+
     @Column(name = "creado_at", nullable = false, updatable = false)
     private OffsetDateTime creadoAt;
 

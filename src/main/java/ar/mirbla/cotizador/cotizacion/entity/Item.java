@@ -83,6 +83,9 @@ public class Item {
     @Column(name = "bomba_cabezal_codigo", length = 5)
     private String bombaCabezalCodigo;
 
+    @Column(name = "imagen_url", length = 500)
+    private String imagenUrl;
+
     @Column(name = "creado_at", nullable = false, updatable = false)
     private OffsetDateTime creadoAt;
 

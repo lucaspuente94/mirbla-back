@@ -12,5 +12,6 @@ import java.math.BigDecimal;
 public record PrecioItemDto(
         Integer itemId,
         BigDecimal precioUnitario,
-        boolean incluidoEnTotal
+        boolean incluidoEnTotal,
+        BigDecimal bonificacionPct
 ) {}

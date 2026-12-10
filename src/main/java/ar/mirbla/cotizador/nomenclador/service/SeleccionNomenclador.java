@@ -59,7 +59,7 @@ public class SeleccionNomenclador {
                 .map(posicion -> CLAVE_MODELO_BOMBA.equals(posicion.nombreClave())
                         ? tramoBomba
                         : elegidas(opciones.get(posicion.nombreClave())).stream()
-                                .map(o -> o.nivel() == 3 ? codigoPadre(o).codigo() + o.codigo() : o.codigo())
+                                .map(o -> { OpcionSistemaDto p = codigoPadre(o); return o.nivel() == 3 && p != null ? p.codigo() + o.codigo() : o.codigo(); })
                                 .collect(Collectors.joining(" ")))
                 .filter(tramo -> !tramo.isBlank())
                 .collect(Collectors.joining(" "));
@@ -68,7 +68,7 @@ public class SeleccionNomenclador {
     /** Descripciones comerciales de lo elegido en la posición: la del código y, si hay, la del sub-código. */
     public List<String> textos(OpcionSistemaDto posicion, Map<String, String> opciones) {
         return elegidas(opciones.get(posicion.nombreClave())).stream()
-                .flatMap(o -> o.nivel() == 3 ? Stream.of(codigoPadre(o), o) : Stream.of(o))
+                .flatMap(o -> { OpcionSistemaDto p = codigoPadre(o); return o.nivel() == 3 && p != null ? Stream.of(p, o) : Stream.of(o); })
                 .map(OpcionSistemaDto::textoPdf)
                 .filter(texto -> texto != null && !texto.isBlank())
                 .toList();
@@ -121,9 +121,7 @@ public class SeleccionNomenclador {
         OpcionSistemaDto posicion = porId.get(regla.posicionId());
         List<String> elegidos = posicion == null ? List.of()
                 : elegidas(opciones.get(posicion.nombreClave())).stream()
-                        .flatMap(o -> o.nivel() == 3
-                                ? Stream.of(codigoPadre(o).codigo(), codigoCompleto(o))
-                                : Stream.of(o.codigo()))
+                        .flatMap(o -> { OpcionSistemaDto p = codigoPadre(o); return o.nivel() == 3 && p != null ? Stream.of(p.codigo(), codigoCompleto(o)) : Stream.of(o.codigo()); })
                         .toList();
         List<String> codigos = regla.codigos() == null ? List.of() : regla.codigos();
         boolean coincide = codigos.isEmpty() ? !elegidos.isEmpty() : codigos.stream().anyMatch(elegidos::contains);
@@ -131,7 +129,8 @@ public class SeleccionNomenclador {
     }
 
     private String codigoCompleto(OpcionSistemaDto opcion) {
-        return opcion.nivel() == 3 ? codigoPadre(opcion).codigo() + "." + opcion.codigo() : opcion.codigo();
+        OpcionSistemaDto p = codigoPadre(opcion);
+        return opcion.nivel() == 3 && p != null ? p.codigo() + "." + opcion.codigo() : opcion.codigo();
     }
 
     private static Stream<String> ids(String valor) {

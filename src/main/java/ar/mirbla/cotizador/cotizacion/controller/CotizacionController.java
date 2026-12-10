@@ -2,6 +2,7 @@ package ar.mirbla.cotizador.cotizacion.controller;
 
 import ar.mirbla.cotizador.cotizacion.dto.*;
 import ar.mirbla.cotizador.cotizacion.service.CotizacionService;
+import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -160,5 +161,24 @@ public class CotizacionController {
             Principal principal) {
         var dto = new CrearCotizacionRequestDto("nueva_revision", id, null, null, null, null);
         return cotizacionService.crearCotizacion(dto, principal.getName());
+    }
+
+    @PatchMapping("/{cotId}/bloques/{bloqueResueltoId}")
+    public ResponseEntity<Void> editarBloque(
+            @PathVariable Integer cotId,
+            @PathVariable Integer bloqueResueltoId,
+            @RequestBody EditarBloqueRequestDto dto,
+            Principal principal) {
+        cotizacionService.editarBloque(cotId, bloqueResueltoId, dto.textoEditado(), principal.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{cotId}/textos")
+    public ResponseEntity<Void> editarTextos(
+            @PathVariable Integer cotId,
+            @RequestBody EditarTextosCotizacionRequestDto dto,
+            Principal principal) {
+        cotizacionService.editarTextosCotizacion(cotId, dto.introEditada(), dto.textoPuenteEditado(), principal.getName());
+        return ResponseEntity.noContent().build();
     }
 }

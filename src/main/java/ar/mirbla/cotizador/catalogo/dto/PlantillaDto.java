@@ -18,5 +18,6 @@ public record PlantillaDto(
         List<String> bloques,
         List<String> familiasPermitidas,
         Map<String, String> defaults,
-        boolean usaNomenclador
+        boolean usaNomenclador,
+        boolean mandatorio
 ) {}

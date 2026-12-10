@@ -163,7 +163,8 @@ public class CatalogoService {
                     bloquesOrdenados,
                     nodosPermitidos,
                     defaults,
-                    p.isUsaNomenclador()
+                    p.isUsaNomenclador(),
+                    p.isMandatorio()
             );
 
             if (tipoSlug != null) {

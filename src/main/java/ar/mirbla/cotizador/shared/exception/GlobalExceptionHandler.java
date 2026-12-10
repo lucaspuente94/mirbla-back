@@ -111,7 +111,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(RuntimeException.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ErrorResponseDto handleRuntime(RuntimeException ex) {
-        log.error("Error interno no controlado", ex);
-        return ErrorResponseDto.of("Error interno del servidor", "SERVER_ERROR");
+        log.error("Error interno no controlado [{}]: {}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
+        String detalle = ex.getClass().getSimpleName()
+                + (ex.getMessage() != null ? ": " + ex.getMessage() : "");
+        return ErrorResponseDto.of(detalle, "SERVER_ERROR");
     }
 }

@@ -79,7 +79,7 @@ public class NomencladorAdminService {
         posicionRepo.save(nueva);
         registrar("posicion", nueva.getId(), "alta", null, json(nueva), usuario);
         return new PosicionDto(nueva.getId(), nueva.getNumero(), nueva.getNombreClave(), nueva.getEtiqueta(),
-                nueva.getSeleccion(), nueva.isActivo(), List.of());
+                nueva.getSeleccion(), nueva.isActivo(), nueva.isObligatorio(), List.of());
     }
 
     public void actualizarPosicion(String id, PosicionRequestDto dto, String usuario) {
@@ -88,6 +88,7 @@ public class NomencladorAdminService {
         posicion.setEtiqueta(dto.etiqueta().trim());
         posicion.setSeleccion(dto.seleccion());
         posicion.setActivo(dto.activo());
+        posicion.setObligatorio(dto.obligatorio());
         posicionRepo.save(posicion);
         registrar("posicion", id, "edicion", antes, json(posicion), usuario);
     }

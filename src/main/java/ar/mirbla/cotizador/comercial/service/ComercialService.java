@@ -117,12 +117,14 @@ public class ComercialService {
         List<Item> items = itemRepo.findByCotizacionIdOrderByOrden(cotizacionId);
         Map<Integer, BigDecimal> precios = new HashMap<>();
         Map<Integer, Boolean> incluidosEnTotal = new HashMap<>();
+        Map<Integer, BigDecimal> bonificaciones = new HashMap<>();
 
         ofertaOpt.ifPresent(oferta -> {
             List<PrecioItem> precioss = precioItemRepo.findByOfertaComercialId(oferta.getId());
             precioss.forEach(pi -> {
                 precios.put(pi.getItem().getId(), pi.getPrecioUnitario());
                 incluidosEnTotal.put(pi.getItem().getId(), pi.isIncluidoEnTotal());
+                bonificaciones.put(pi.getItem().getId(), pi.getBonificacionPct());
             });
         });
 
@@ -131,7 +133,7 @@ public class ComercialService {
                 .collect(Collectors.toMap(Bloque::getId, Bloque::getTitulo));
 
         List<ItemComercialDto> itemDtos = items.stream()
-                .map(item -> toItemComercialDto(item, precios, incluidosEnTotal, titulosBloque))
+                .map(item -> toItemComercialDto(item, precios, incluidosEnTotal, bonificaciones, titulosBloque))
                 .toList();
 
         Integer ofertaId = ofertaOpt.map(OfertaComercial::getId).orElse(null);
@@ -144,12 +146,13 @@ public class ComercialService {
         String condiciones = ofertaOpt.map(OfertaComercial::getCondicionesGenerales).orElse(null);
         String leyenda = ofertaOpt.map(OfertaComercial::getLeyendaOc).orElse(null);
         String nota = ofertaOpt.map(OfertaComercial::getNotaComercial).orElse(null);
+        BigDecimal bonifGeneral = ofertaOpt.map(OfertaComercial::getBonificacionGeneralPct).orElse(null);
 
         return new ComercialDetalleDto(
                 c.getId(), c.getReferenciaInterna(), c.getPrNumero(), c.getRevision(),
                 c.getFecha(), c.getEstado(), clienteNombre, clienteFinalNombre, c.getProyecto(),
                 c.getTipoPropuesta(), ofertaId, moneda, ivaPct, formaPago, plazo, lugar,
-                validez, condiciones, leyenda, nota, itemDtos);
+                validez, condiciones, leyenda, nota, bonifGeneral, itemDtos);
     }
 
     @Transactional(readOnly = true)
@@ -190,6 +193,7 @@ public class ComercialService {
         if (dto.condicionesGenerales() != null) oferta.setCondicionesGenerales(dto.condicionesGenerales());
         if (dto.leyendaOc() != null) oferta.setLeyendaOc(dto.leyendaOc());
         if (dto.notaComercial() != null) oferta.setNotaComercial(dto.notaComercial());
+        oferta.setBonificacionGeneralPct(dto.bonificacionGeneralPct());
 
         ofertaRepo.save(oferta);
 
@@ -244,6 +248,7 @@ public class ComercialService {
 
             pi.setPrecioUnitario(pDto.precioUnitario());
             pi.setIncluidoEnTotal(pDto.incluidoEnTotal());
+            pi.setBonificacionPct(pDto.bonificacionPct());
             precioItemRepo.save(pi);
         }
 
@@ -376,6 +381,7 @@ public class ComercialService {
             Item item,
             Map<Integer, BigDecimal> precios,
             Map<Integer, Boolean> incluidosEnTotal,
+            Map<Integer, BigDecimal> bonificaciones,
             Map<String, String> titulosBloque) {
 
         // Los ítems guardados antes de V14 no tienen título propio: se usa el del primer bloque.
@@ -395,6 +401,7 @@ public class ComercialService {
                 .orElse("");
 
         BigDecimal precioUnitario = precios.get(item.getId());
+        BigDecimal bonificacionPct = bonificaciones.get(item.getId());
         // Sin precio cargado, las alternativas y opcionales arrancan fuera del total.
         boolean incluidoEnTotal = incluidosEnTotal.getOrDefault(item.getId(), "principal".equals(item.getRelacion()));
 
@@ -406,7 +413,7 @@ public class ComercialService {
         return new ItemComercialDto(
                 item.getId(), item.getNumeroDisplay(), titulo, descripcionBreve,
                 item.getCantidad(), item.getRelacion(),
-                precioUnitario, incluidoEnTotal, subtotal);
+                precioUnitario, incluidoEnTotal, subtotal, bonificacionPct);
     }
 
     /**

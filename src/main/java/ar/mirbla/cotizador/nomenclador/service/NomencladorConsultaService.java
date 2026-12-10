@@ -87,7 +87,7 @@ public class NomencladorConsultaService {
 
         List<PosicionDto> posiciones = posicionRepo.findAllByOrderByOrden().stream()
                 .map(p -> new PosicionDto(p.getId(), p.getNumero(), p.getNombreClave(), p.getEtiqueta(),
-                        p.getSeleccion(), p.isActivo(),
+                        p.getSeleccion(), p.isActivo(), p.isObligatorio(),
                         codigosPorPosicion.getOrDefault(p.getId(), List.of()).stream()
                                 .map(NomencladorConsultaService::toCodigoDto).toList()))
                 .toList();
@@ -123,16 +123,16 @@ public class NomencladorConsultaService {
                 .map(c -> nodoCodigo(p, c, subsPorLista.getOrDefault(c.getListaSubId(), List.of())))
                 .toList();
         return new OpcionSistemaDto(p.getId(), null, p.getNumero(), (short) 1, p.getNombreClave(),
-                String.valueOf(p.getNumero()), p.getEtiqueta(), null, null, p.getOrden(), p.getSeleccion(), hijos);
+                String.valueOf(p.getNumero()), p.getEtiqueta(), null, null, p.getOrden(), p.getSeleccion(), p.isObligatorio(), hijos);
     }
 
     private OpcionSistemaDto nodoCodigo(NomencladorPosicion p, NomencladorCodigo c, List<NomencladorSubcodigo> subs) {
         List<OpcionSistemaDto> hijos = subs.stream()
                 .map(s -> new OpcionSistemaDto(idHijo(c.getId(), s.getCodigo()), c.getId(), p.getNumero(), (short) 3,
                         null, s.getCodigo(), s.getDescripcionCorta(), s.getDescripcionComercial(),
-                        s.getValorNumerico(), s.getOrden(), null, List.<OpcionSistemaDto>of()))
+                        s.getValorNumerico(), s.getOrden(), null, false, List.<OpcionSistemaDto>of()))
                 .toList();
         return new OpcionSistemaDto(c.getId(), p.getId(), p.getNumero(), (short) 2, null, c.getCodigo(),
-                c.getDescripcionCorta(), c.getDescripcionComercial(), c.getValorNumerico(), c.getOrden(), null, hijos);
+                c.getDescripcionCorta(), c.getDescripcionComercial(), c.getValorNumerico(), c.getOrden(), null, false, hijos);
     }
 }

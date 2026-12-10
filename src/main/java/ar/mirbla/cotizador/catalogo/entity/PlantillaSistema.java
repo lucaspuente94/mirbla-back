@@ -60,5 +60,8 @@ public class PlantillaSistema {
     private boolean usaNomenclador = false;
 
     @Column(nullable = false)
+    private boolean mandatorio = false;
+
+    @Column(nullable = false)
     private boolean activo = true;
 }

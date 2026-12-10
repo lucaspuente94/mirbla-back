@@ -51,5 +51,6 @@ public record ComercialDetalleDto(
         String condicionesGenerales,
         String leyendaOc,
         String notaComercial,
+        BigDecimal bonificacionGeneralPct,
         List<ItemComercialDto> items
 ) {}

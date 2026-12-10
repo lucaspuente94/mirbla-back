@@ -24,5 +24,6 @@ public record CondicionesComercialDto(
         Integer validezDias,
         String condicionesGenerales,
         String leyendaOc,
-        String notaComercial
+        String notaComercial,
+        BigDecimal bonificacionGeneralPct
 ) {}
