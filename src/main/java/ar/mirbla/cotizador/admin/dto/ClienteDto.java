@@ -11,5 +11,10 @@ public record ClienteDto(
         String telefono,
         String ciudad,
         String direccion,
+        String provincia,
+        String pais,
+        String condicionIva,
+        String sitioWeb,
+        String observaciones,
         boolean activo
 ) {}

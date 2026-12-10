@@ -33,6 +33,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -172,8 +174,9 @@ public class PdfTecnicoService {
         ctx.setVariable("notas", notas);
         ctx.setVariable("hayDesvios", hayDesvios);
         ctx.setVariable("garantia", c.isGarantiaIncluida() ? garantiaTexto : null);
-        ctx.setVariable("intro", introService.generarIntro(c));
-        ctx.setVariable("textoPuente", introService.generarTextoPuente(c, items));
+        ctx.setVariable("intro", c.getIntroEditada() != null ? c.getIntroEditada() : introService.generarIntro(c));
+        ctx.setVariable("textoPuente", c.getTextoPuenteEditado() != null
+                ? c.getTextoPuenteEditado() : introService.generarTextoPuente(c, items));
         ctx.setVariable("portada", portada);
         ctx.setVariable("enfasis", ENFASIS);
 
@@ -279,6 +282,12 @@ public class PdfTecnicoService {
             log.debug("No se pudo parsear flags del bloque {}: {}", br.getBloqueId(), e.getMessage());
         }
 
+        if (br.getTextoEditado() != null) {
+            leerTextoEditado(br.getTextoEditado(), parrafos, bullets);
+            return new BloquePdfDto(titulo, br.isIncluido(), parrafos, bullets,
+                    br.getDetallePuntual(), flagConfirmar, flagImportante);
+        }
+
         // Parsear texto_resuelto
         try {
             if (br.getTextoResuelto() != null && !br.getTextoResuelto().isBlank()) {
@@ -312,6 +321,27 @@ public class PdfTecnicoService {
 
         return new BloquePdfDto(titulo, br.isIncluido(), parrafos, bullets,
                 br.getDetallePuntual(), flagConfirmar, flagImportante);
+    }
+
+    private static final Pattern VINETA_EDITADA = Pattern.compile("^(\\s*)([•○-])\\s+(.+)$");
+
+    /** El texto editado a mano es texto plano: "• " viñeta, "○ " y "- " con sangría los niveles 2 y 3, el resto párrafos. */
+    private static void leerTextoEditado(String texto, List<String> parrafos, List<BloquePdfDto.BulletPdfDto> bullets) {
+        for (String linea : texto.split("\n")) {
+            String l = linea.stripTrailing();
+            if (l.isEmpty()) continue;
+            Matcher m = VINETA_EDITADA.matcher(l);
+            boolean conSangria = m.matches() && !m.group(1).isEmpty();
+            if (m.matches() && "•".equals(m.group(2)) && !conSangria) {
+                bullets.add(new BloquePdfDto.BulletPdfDto(1, m.group(3), false));
+            } else if (conSangria && "○".equals(m.group(2))) {
+                bullets.add(new BloquePdfDto.BulletPdfDto(2, m.group(3), false));
+            } else if (conSangria && "-".equals(m.group(2))) {
+                bullets.add(new BloquePdfDto.BulletPdfDto(3, m.group(3), false));
+            } else {
+                parrafos.add(l);
+            }
+        }
     }
 
     private static String tituloDe(BloqueResuelto br, Map<String, String> titulosBloque) {
@@ -374,9 +404,8 @@ public class PdfTecnicoService {
 
     private String sanitizarNombreArchivo(String nombre) {
         if (nombre == null) return "NONAME";
-        return nombre.replaceAll("[^a-zA-Z0-9_\\-]", "_")
-                     .replaceAll("_+", "_")
-                     .substring(0, Math.min(nombre.replaceAll("[^a-zA-Z0-9_\\-]", "_").length(), 30));
+        String sanitizado = nombre.replaceAll("[^a-zA-Z0-9_\\-]", "_").replaceAll("_+", "_");
+        return sanitizado.substring(0, Math.min(sanitizado.length(), 30));
     }
 
     private void registrarAuditoriaPdf(Cotizacion c, String emailActual, String evento,

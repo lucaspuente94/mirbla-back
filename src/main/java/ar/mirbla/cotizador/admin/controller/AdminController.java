@@ -67,27 +67,34 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/usuarios/{id}/habilitar")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> habilitarUsuario(@PathVariable Integer id) {
+        adminService.habilitar(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/clientes")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO','COMERCIAL')")
+    @PreAuthorize("isAuthenticated()")
     public List<ClienteDto> listarClientes() {
         return adminService.listarClientes();
     }
 
     @GetMapping("/clientes/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO','COMERCIAL')")
+    @PreAuthorize("isAuthenticated()")
     public ClienteDto obtenerCliente(@PathVariable Integer id) {
         return adminService.obtenerCliente(id);
     }
 
     @PostMapping("/clientes")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
     public ClienteDto crearCliente(@Valid @RequestBody ClienteRequestDto dto) {
         return adminService.crearCliente(dto);
     }
 
     @PutMapping("/clientes/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO')")
+    @PreAuthorize("isAuthenticated()")
     public ClienteDto actualizarCliente(
             @PathVariable Integer id,
             @Valid @RequestBody ClienteRequestDto dto) {
@@ -102,13 +109,13 @@ public class AdminController {
     }
 
     @GetMapping("/clientes/{clienteId}/contactos")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO','COMERCIAL')")
+    @PreAuthorize("isAuthenticated()")
     public List<ContactoDto> listarContactos(@PathVariable Integer clienteId) {
         return adminService.listarContactos(clienteId);
     }
 
     @PostMapping("/clientes/{clienteId}/contactos")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
     public ContactoDto agregarContacto(
             @PathVariable Integer clienteId,
@@ -117,20 +124,20 @@ public class AdminController {
     }
 
     @PutMapping("/clientes/{clienteId}/contactos/{contactoId}")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO')")
+    @PreAuthorize("isAuthenticated()")
     public ContactoDto actualizarContacto(
             @PathVariable Integer clienteId,
             @PathVariable Integer contactoId,
             @Valid @RequestBody ContactoRequestDto dto) {
-        return adminService.actualizarContacto(contactoId, dto);
+        return adminService.actualizarContacto(clienteId, contactoId, dto);
     }
 
     @DeleteMapping("/clientes/{clienteId}/contactos/{contactoId}")
-    @PreAuthorize("hasAnyRole('ADMIN','TECNICO')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> eliminarContacto(
             @PathVariable Integer clienteId,
             @PathVariable Integer contactoId) {
-        adminService.eliminarContacto(contactoId);
+        adminService.eliminarContacto(clienteId, contactoId);
         return ResponseEntity.noContent().build();
     }
 

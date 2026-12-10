@@ -89,13 +89,15 @@ public class Item {
     @Column(name = "creado_at", nullable = false, updatable = false)
     private OffsetDateTime creadoAt;
 
+    // item_id lo escribe cada hija: si lo manejara la colección, al vaciarla Hibernate
+    // intenta ponerlo en null antes de borrar y la columna es NOT NULL.
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @JoinColumn(name = "item_id")
+    @JoinColumn(name = "item_id", insertable = false, updatable = false)
     @OrderBy("ejeId")
     private List<ItemOpcion> opciones = new ArrayList<>();
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-    @JoinColumn(name = "item_id")
+    @JoinColumn(name = "item_id", insertable = false, updatable = false)
     @OrderBy("orden")
     private List<BloqueResuelto> bloquesResueltos = new ArrayList<>();
 

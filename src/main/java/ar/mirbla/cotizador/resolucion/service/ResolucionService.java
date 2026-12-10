@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Wrapper Spring para el motor de resolución de ítems.
@@ -40,20 +41,24 @@ public class ResolucionService {
     public SugerenciaBombaResultDto sugerirBomba(SugerenciaBombaInputDto input) {
         List<FamiliaBombaDto> familias = catalogoService.getFamilias();
 
-        List<TablaDesempenoDto> tablas = familias.stream()
+        List<ModeloBombaDto> modelos = familias.stream()
                 .filter(f -> input.familiasPermitidas() == null
                         || input.familiasPermitidas().isEmpty()
                         || input.familiasPermitidas().contains(f.id()))
                 .flatMap(f -> f.modelos().stream())
+                .toList();
+        List<TablaDesempenoDto> tablas = modelos.stream()
                 .flatMap(m -> m.tablaDesempeno().stream())
                 .toList();
+        Map<String, String> familiaPorModelo = modelos.stream()
+                .collect(Collectors.toMap(ModeloBombaDto::id, ModeloBombaDto::familiaId, (a, b) -> a));
 
         log.debug("Sugerencia bomba: caudalMin={} caudalMax={} presion={} tablas={}",
                 input.caudalMin(), input.caudalMax(), input.presionBar(), tablas.size());
 
         return new SugerenciaBomba()
                 .sugerir(input.caudalMin(), input.caudalMax(), input.presionBar(),
-                        input.familiasPermitidas(), tablas)
+                        familiaPorModelo, tablas)
                 .orElse(null);
     }
 

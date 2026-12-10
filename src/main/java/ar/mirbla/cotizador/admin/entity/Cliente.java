@@ -36,6 +36,21 @@ public class Cliente {
     @Column(columnDefinition = "text")
     private String direccion;
 
+    @Column(length = 100)
+    private String provincia;
+
+    @Column(length = 100)
+    private String pais;
+
+    @Column(name = "condicion_iva", length = 30)
+    private String condicionIva;
+
+    @Column(name = "sitio_web", length = 200)
+    private String sitioWeb;
+
+    @Column(columnDefinition = "text")
+    private String observaciones;
+
     @Column(nullable = false)
     private boolean activo = true;
 }

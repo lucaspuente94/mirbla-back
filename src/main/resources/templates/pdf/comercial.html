@@ -236,11 +236,11 @@
         <td class="t-rotulo">Subtotal</td>
         <td class="t-valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(subtotalSinIva, 1, 'COMMA', 2, 'POINT')}"></td>
       </tr>
-      <tr th:if="${bonifGeneralPct != null and descuentoGeneralMonto.compareTo(#numbers.parseDecimal('0', 1, 'POINT')) > 0}">
+      <tr th:if="${bonifGeneralPct != null and descuentoGeneralMonto.signum() > 0}">
         <td class="t-rotulo" th:text="${'Bonif. gral. (' + bonifGeneralPct + '%)'}"></td>
         <td class="t-valor bonif-desc" th:text="${'− ' + oferta.moneda + ' ' + #numbers.formatDecimal(descuentoGeneralMonto, 1, 'COMMA', 2, 'POINT')}"></td>
       </tr>
-      <tr th:if="${bonifGeneralPct != null and descuentoGeneralMonto.compareTo(#numbers.parseDecimal('0', 1, 'POINT')) > 0}">
+      <tr th:if="${bonifGeneralPct != null and descuentoGeneralMonto.signum() > 0}">
         <td class="t-rotulo">Subtotal c/bonif.</td>
         <td class="t-valor" th:text="${oferta.moneda + ' ' + #numbers.formatDecimal(subtotalConBonifGeneral, 1, 'COMMA', 2, 'POINT')}"></td>
       </tr>

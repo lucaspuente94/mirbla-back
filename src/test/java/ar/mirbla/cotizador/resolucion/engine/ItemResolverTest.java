@@ -287,6 +287,23 @@ class ItemResolverTest {
 
     // ── Tests de sugerencia de bomba ─────────────────────────────────────────
 
+    private static final Map<String, String> FAMILIA_FA = Map.of("FA 6", "FA", "FA 30", "FA", "FA 40", "FA");
+
+    @Test
+    @DisplayName("sugerirBomba: el id del modelo no tiene por qué empezar con el de su familia")
+    void sugerirBomba_modeloConIdDistintoAlDeLaFamilia_seSugiere() {
+        List<TablaDesempenoDto> tablas = List.of(
+                new TablaDesempenoDto(1, "BE2 12 AP", 115, "S6", "AISI 316",
+                        new BigDecimal("1"), new BigDecimal("12"), new BigDecimal("300")));
+
+        Optional<SugerenciaBombaResultDto> resultado = new SugerenciaBomba().sugerir(
+                new BigDecimal("2"), new BigDecimal("10"), new BigDecimal("250"),
+                Map.of("BE2 12 AP", "BE2AP"), tablas);
+
+        assertThat(resultado).isPresent();
+        assertThat(resultado.get().familiaId()).isEqualTo("BE2AP");
+    }
+
     @Test
     @DisplayName("sugerirBomba: caudal=3 l/h, presión=20 bar → debe sugerir FA 6")
     void sugerirBomba_caudalBajo_sugiereFa6() {
@@ -302,7 +319,7 @@ class ItemResolverTest {
 
         Optional<SugerenciaBombaResultDto> resultado = sugerencia.sugerir(
                 new BigDecimal("1"), new BigDecimal("3"),
-                new BigDecimal("20"), null, tablas);
+                new BigDecimal("20"), FAMILIA_FA, tablas);
 
         assertThat(resultado).isPresent();
         assertThat(resultado.get().modeloId()).isEqualTo("FA 6");
@@ -327,7 +344,7 @@ class ItemResolverTest {
         // Preferir FA 30 por menor caudal_max
         Optional<SugerenciaBombaResultDto> resultado = sugerencia.sugerir(
                 new BigDecimal("50"), new BigDecimal("80"),
-                new BigDecimal("8"), null, tablas);
+                new BigDecimal("8"), FAMILIA_FA, tablas);
 
         assertThat(resultado).isPresent();
         assertThat(resultado.get().modeloId()).isIn("FA 30", "FA 40");
@@ -346,7 +363,7 @@ class ItemResolverTest {
         // Pedir 1000 l/h a 500 bar → imposible
         Optional<SugerenciaBombaResultDto> resultado = sugerencia.sugerir(
                 new BigDecimal("500"), new BigDecimal("1000"),
-                new BigDecimal("500"), null, tablas);
+                new BigDecimal("500"), FAMILIA_FA, tablas);
 
         assertThat(resultado).isEmpty();
     }

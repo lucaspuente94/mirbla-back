@@ -151,6 +151,15 @@ public class AdminService {
         log.info("Usuario deshabilitado id={}", id);
     }
 
+    @Transactional
+    public void habilitar(Integer id) {
+        Usuario u = usuarioRepo.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Usuario no encontrado: " + id));
+        u.setActivo(true);
+        usuarioRepo.save(u);
+        log.info("Usuario habilitado id={}", id);
+    }
+
     // ── Clientes ────────────────────────────────────────────────────────────
 
     /**
@@ -187,6 +196,7 @@ public class AdminService {
      */
     @Transactional
     public ClienteDto crearCliente(ClienteRequestDto dto) {
+        exigirClienteNoRepetido(dto, null);
         Cliente c = new Cliente();
         aplicarDatosCliente(c, dto);
         clienteRepo.save(c);
@@ -204,25 +214,21 @@ public class AdminService {
     public ClienteDto actualizarCliente(Integer id, ClienteRequestDto dto) {
         Cliente c = clienteRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Cliente no encontrado: " + id));
+        exigirClienteNoRepetido(dto, id);
         aplicarDatosCliente(c, dto);
         clienteRepo.save(c);
         return toClienteDto(c);
     }
 
     /**
-     * Deshabilita un cliente. Si tiene cotizaciones no se puede borrar físicamente.
+     * Deshabilita un cliente: deja de ofrecerse en altas, sus cotizaciones lo conservan.
      *
      * @param id id del cliente
-     * @throws ConflictException si el cliente tiene cotizaciones asociadas
      */
     @Transactional
     public void deshabilitarCliente(Integer id) {
         Cliente c = clienteRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Cliente no encontrado: " + id));
-        if (clienteRepo.tieneCotizaciones(id)) {
-            throw new ConflictException(
-                    "El cliente tiene cotizaciones asociadas y no puede eliminarse físicamente. Se deshabilita.");
-        }
         c.setActivo(false);
         clienteRepo.save(c);
     }
@@ -269,9 +275,8 @@ public class AdminService {
      * @return contacto actualizado
      */
     @Transactional
-    public ContactoDto actualizarContacto(Integer contactoId, ContactoRequestDto dto) {
-        Contacto c = contactoRepo.findById(contactoId)
-                .orElseThrow(() -> new NoSuchElementException("Contacto no encontrado: " + contactoId));
+    public ContactoDto actualizarContacto(Integer clienteId, Integer contactoId, ContactoRequestDto dto) {
+        Contacto c = contactoDelCliente(clienteId, contactoId);
         aplicarDatosContacto(c, dto);
         contactoRepo.save(c);
         return toContactoDto(c);
@@ -283,10 +288,18 @@ public class AdminService {
      * @param contactoId id del contacto
      */
     @Transactional
-    public void eliminarContacto(Integer contactoId) {
-        Contacto c = contactoRepo.findById(contactoId)
-                .orElseThrow(() -> new NoSuchElementException("Contacto no encontrado: " + contactoId));
+    public void eliminarContacto(Integer clienteId, Integer contactoId) {
+        Contacto c = contactoDelCliente(clienteId, contactoId);
+        if (contactoRepo.estaEnCotizaciones(contactoId)) {
+            throw new ConflictException("El contacto figura en cotizaciones y no se puede eliminar.");
+        }
         contactoRepo.delete(c);
+    }
+
+    private Contacto contactoDelCliente(Integer clienteId, Integer contactoId) {
+        return contactoRepo.findById(contactoId)
+                .filter(c -> c.getClienteId().equals(clienteId))
+                .orElseThrow(() -> new NoSuchElementException("Contacto no encontrado: " + contactoId));
     }
 
     // ── Clientes finales ─────────────────────────────────────────────────────
@@ -497,12 +510,15 @@ public class AdminService {
 
     private ClienteDto toClienteDto(Cliente c) {
         return new ClienteDto(c.getId(), c.getRazonSocial(), c.getCuit(),
-                c.getEmail(), c.getTelefono(), c.getCiudad(), c.getDireccion(), c.isActivo());
+                c.getEmail(), c.getTelefono(), c.getCiudad(), c.getDireccion(),
+                c.getProvincia(), c.getPais(), c.getCondicionIva(), c.getSitioWeb(), c.getObservaciones(),
+                c.isActivo());
     }
 
     private ClienteDto toClienteFinalDto(ClienteFinal cf) {
         return new ClienteDto(cf.getId(), cf.getRazonSocial(), cf.getCuit(),
-                cf.getEmail(), cf.getTelefono(), cf.getCiudad(), cf.getDireccion(), cf.isActivo());
+                cf.getEmail(), cf.getTelefono(), cf.getCiudad(), cf.getDireccion(),
+                null, null, null, null, null, cf.isActivo());
     }
 
     private ContactoDto toContactoDto(Contacto c) {
@@ -515,12 +531,37 @@ public class AdminService {
     }
 
     private void aplicarDatosCliente(Cliente c, ClienteRequestDto dto) {
-        c.setRazonSocial(dto.razonSocial());
-        c.setCuit(dto.cuit());
-        c.setEmail(dto.email());
-        c.setTelefono(dto.telefono());
-        c.setCiudad(dto.ciudad());
-        c.setDireccion(dto.direccion());
+        c.setRazonSocial(dto.razonSocial().trim());
+        c.setCuit(enBlancoANull(dto.cuit()));
+        c.setEmail(enBlancoANull(dto.email()));
+        c.setTelefono(enBlancoANull(dto.telefono()));
+        c.setCiudad(enBlancoANull(dto.ciudad()));
+        c.setDireccion(enBlancoANull(dto.direccion()));
+        c.setProvincia(enBlancoANull(dto.provincia()));
+        c.setPais(enBlancoANull(dto.pais()));
+        c.setCondicionIva(dto.condicionIva());
+        c.setSitioWeb(enBlancoANull(dto.sitioWeb()));
+        c.setObservaciones(enBlancoANull(dto.observaciones()));
+    }
+
+    private static String enBlancoANull(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
+
+    /** Dos fichas del mismo cliente parten su historial de ofertas: se frena el alta repetida. */
+    private void exigirClienteNoRepetido(ClienteRequestDto dto, Integer idPropio) {
+        clienteRepo.findFirstByActivoTrueAndRazonSocialIgnoreCase(dto.razonSocial().trim())
+                .filter(otro -> !otro.getId().equals(idPropio))
+                .ifPresent(otro -> {
+                    throw new ConflictException("Ya existe un cliente con esa razón social.");
+                });
+        String cuit = enBlancoANull(dto.cuit());
+        if (cuit == null) return;
+        clienteRepo.findFirstByActivoTrueAndCuit(cuit)
+                .filter(otro -> !otro.getId().equals(idPropio))
+                .ifPresent(otro -> {
+                    throw new ConflictException("Ese CUIT ya está cargado en otro cliente: " + otro.getRazonSocial());
+                });
     }
 
     private void aplicarDatosClienteFinal(ClienteFinal cf, ClienteRequestDto dto) {

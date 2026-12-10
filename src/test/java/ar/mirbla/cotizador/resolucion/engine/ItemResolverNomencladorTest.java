@@ -79,17 +79,17 @@ class ItemResolverNomencladorTest {
     private static OpcionSistemaDto posicion(int numero, String clave, String etiqueta, String seleccion,
                                              OpcionSistemaDto... codigos) {
         return new OpcionSistemaDto("P" + numero, null, (short) numero, (short) 1, clave,
-                String.valueOf(numero), etiqueta, null, null, (short) numero, seleccion, List.of(codigos));
+                String.valueOf(numero), etiqueta, null, null, (short) numero, seleccion, false, List.of(codigos));
     }
 
     private static OpcionSistemaDto codigo(String posicionId, int numero, String codigo, String texto,
                                            Integer valorNumerico, OpcionSistemaDto... subs) {
         return new OpcionSistemaDto(posicionId + "." + codigo, posicionId, (short) numero, (short) 2, null,
-                codigo, codigo, texto, valorNumerico, (short) 0, null, List.of(subs));
+                codigo, codigo, texto, valorNumerico, (short) 0, null, false, List.of(subs));
     }
 
     private static OpcionSistemaDto sub(String codigoId, int numero, String codigo, String texto) {
         return new OpcionSistemaDto(codigoId + "." + codigo, codigoId, (short) numero, (short) 3, null,
-                codigo, codigo, texto, null, (short) 0, null, List.of());
+                codigo, codigo, texto, null, (short) 0, null, false, List.of());
     }
 }
