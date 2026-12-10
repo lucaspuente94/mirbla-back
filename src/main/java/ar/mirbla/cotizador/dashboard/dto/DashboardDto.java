@@ -10,7 +10,7 @@ import java.util.Map;
  */
 public record DashboardDto(TecnicoDto tecnico, ComercialDto comercial, GeneralDto general) {
 
-    /** {@code dias}: antigüedad sin movimiento, o días que faltan para vencer en {@code porVencer}. */
+    /** {@code dias}: antigüedad sin movimiento. */
     public record FilaDto(Integer id, String referencia, String cliente, String proyecto,
                           String estado, String nota, int dias) {}
 
@@ -20,7 +20,7 @@ public record DashboardDto(TecnicoDto tecnico, ComercialDto comercial, GeneralDt
     public record MontoDto(String moneda, BigDecimal total, int ofertas) {}
 
     public record ComercialDto(List<FilaDto> pendientes, int enProceso, int listas,
-                               List<MontoDto> montoMes, Double horasCiclo, List<FilaDto> porVencer) {}
+                               List<MontoDto> montoMes, Double horasCiclo) {}
 
     public record ConteoDto(String nombre, int cantidad) {}
 

@@ -24,7 +24,6 @@ public class DashboardService {
             FROM cotizacion c
             LEFT JOIN cliente cl ON cl.id = c.cliente_id
             LEFT JOIN usuario asignado ON asignado.id = c.asignado_a
-            LEFT JOIN oferta_comercial oc ON oc.cotizacion_id = c.id
             """;
     private static final String DIAS_QUIETA = "EXTRACT(DAY FROM now() - c.actualizado_at)::int";
     private static final String PRIMER_ENVIO = """
@@ -90,18 +89,11 @@ public class DashboardService {
                 WHERE c.estado = 'generada' AND %s >= date_trunc('month', now())
                 GROUP BY oc.moneda ORDER BY 2 DESC""".formatted(GENERACION),
                 (rs, i) -> new MontoDto(rs.getString(1), rs.getBigDecimal(2), rs.getInt(3)));
-        String vence = "(c.fecha + oc.validez_dias)";
-        List<FilaDto> porVencer = jdbc.query(
-                FILA.formatted("to_char(" + vence + ", 'DD/MM/YYYY')", "(" + vence + " - current_date)") + """
-                        WHERE c.estado = 'generada' AND oc.validez_dias IS NOT NULL
-                          AND %s BETWEEN current_date AND current_date + 7
-                        ORDER BY %s""".formatted(vence, vence), A_FILA);
         return new ComercialDto(pendientes,
                 contar("SELECT COUNT(*) FROM cotizacion WHERE estado = 'en_proceso_comercial'"),
                 contar("SELECT COUNT(*) FROM cotizacion WHERE estado = 'lista_para_generar'"),
                 montoMes,
-                jdbc.queryForObject(HORAS.formatted(GENERACION, PRIMER_ENVIO, GENERACION), Double.class),
-                porVencer);
+                jdbc.queryForObject(HORAS.formatted(GENERACION, PRIMER_ENVIO, GENERACION), Double.class));
     }
 
     private GeneralDto general() {

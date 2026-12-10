@@ -337,7 +337,7 @@ public class CotizacionService {
         item.setCantidad(dto.cantidad() > 0 ? dto.cantidad() : item.getCantidad());
         item.setTag(dto.tag());
         item.setDetallePuntual(dto.detallePuntual());
-        if (dto.imagenClave() != null) item.setImagenUrl(dto.imagenClave());
+        item.setImagenUrl(dto.imagenClave());
         if (dto.campos() != null) item.setCampos(dto.campos());
         aplicarResuelto(item, resuelto);
 
@@ -726,6 +726,7 @@ public class CotizacionService {
             nuevoItem.setItemPadreId(itemOrigen.getItemPadreId());
             nuevoItem.setCantidad(itemOrigen.getCantidad());
             nuevoItem.setTag(itemOrigen.getTag());
+            nuevoItem.setImagenUrl(itemOrigen.getImagenUrl());
             nuevoItem.setDetallePuntual(itemOrigen.getDetallePuntual());
             nuevoItem.setCampos(new HashMap<>(itemOrigen.getCampos()));
             nuevoItem.setBombaFamiliaId(itemOrigen.getBombaFamiliaId());
