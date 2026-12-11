@@ -105,6 +105,17 @@ public class NomencladorPublicacionService {
         restaurar(versiones(1).get(0).id(), usuario);
     }
 
+    // Una publicación anterior a que se agregara una columna no la trae: se completa con el default de la tabla.
+    private String columnasCompletandoDefaults(String tabla) {
+        return String.join(", ", jdbc.query(
+                "SELECT column_name, column_default FROM information_schema.columns "
+                        + "WHERE table_schema = current_schema() AND table_name = ? ORDER BY ordinal_position",
+                (rs, i) -> rs.getString("column_default") == null
+                        ? "r." + rs.getString("column_name")
+                        : "coalesce(r.%s, %s)".formatted(rs.getString("column_name"), rs.getString("column_default")),
+                tabla));
+    }
+
     /** Deja el borrador igual a una publicación; no publica. */
     public void restaurar(long publicacionId, String usuario) {
         if (jdbc.queryForObject("SELECT count(*) FROM nomenclador_publicacion WHERE id = ?",
@@ -114,9 +125,9 @@ public class NomencladorPublicacionService {
         entityManager.flush();
         TABLAS_EN_ORDEN_DE_CARGA.reversed().forEach(tabla -> jdbc.update("DELETE FROM " + tabla));
         TABLAS_EN_ORDEN_DE_CARGA.forEach(tabla -> jdbc.update(
-                "INSERT INTO %s SELECT * FROM jsonb_populate_recordset(null::%s, "
-                        .formatted(tabla, tabla)
-                        + "(SELECT datos -> ? FROM nomenclador_publicacion WHERE id = ?))",
+                "INSERT INTO %s SELECT %s FROM jsonb_populate_recordset(null::%s, "
+                        .formatted(tabla, columnasCompletandoDefaults(tabla), tabla)
+                        + "(SELECT datos -> ? FROM nomenclador_publicacion WHERE id = ?)) r",
                 tabla, publicacionId));
         entityManager.clear();
         registrar(publicacionId, "restauracion", usuario);

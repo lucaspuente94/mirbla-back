@@ -2,6 +2,7 @@ package ar.mirbla.cotizador.admin.catalogo.controller;
 
 import ar.mirbla.cotizador.admin.catalogo.dto.*;
 import ar.mirbla.cotizador.admin.catalogo.service.AdminCatalogoService;
+import ar.mirbla.cotizador.admin.catalogo.service.RevisorPlaceholders;
 import ar.mirbla.cotizador.catalogo.dto.ArbolDto;
 import ar.mirbla.cotizador.catalogo.entity.*;
 import ar.mirbla.cotizador.catalogo.service.CatalogoService;
@@ -13,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -47,9 +49,12 @@ public class AdminCatalogoController {
 
     private final AdminCatalogoService service;
     private final CatalogoService catalogoService;
+    private final RevisorPlaceholders revisorPlaceholders;
 
-    public AdminCatalogoController(AdminCatalogoService service, CatalogoService catalogoService) {
+    public AdminCatalogoController(AdminCatalogoService service, CatalogoService catalogoService,
+                                   RevisorPlaceholders revisorPlaceholders) {
         this.service = service;
+        this.revisorPlaceholders = revisorPlaceholders;
         this.catalogoService = catalogoService;
     }
 
@@ -100,13 +105,19 @@ public class AdminCatalogoController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Devuelve los placeholders de los textos que saldrían impresos sin reemplazar. */
+    @PostMapping("/placeholders/desconocidos")
+    public List<String> placeholdersDesconocidos(@RequestBody List<String> textos) {
+        return revisorPlaceholders.desconocidos(textos);
+    }
+
     // ── Tabla de desempeño (CRUD por fila) ───────────────────────────────────
 
     @PostMapping("/nodos/{nodoId}/desempeno")
     @ResponseStatus(HttpStatus.CREATED)
     public TablaDesempeno crearFilaDesempeno(
             @PathVariable String nodoId,
-            @RequestBody TablaDesempeno fila) {
+            @Valid @RequestBody FilaDesempenoRequestDto fila) {
         return service.crearFila(nodoId, fila);
     }
 
@@ -114,15 +125,15 @@ public class AdminCatalogoController {
     public TablaDesempeno actualizarFilaDesempeno(
             @PathVariable String nodoId,
             @PathVariable Integer filaId,
-            @RequestBody TablaDesempeno fila) {
-        return service.actualizarFila(filaId, fila);
+            @Valid @RequestBody FilaDesempenoRequestDto fila) {
+        return service.actualizarFila(nodoId, filaId, fila);
     }
 
     @DeleteMapping("/nodos/{nodoId}/desempeno/{filaId}")
     public ResponseEntity<Void> eliminarFilaDesempeno(
             @PathVariable String nodoId,
             @PathVariable Integer filaId) {
-        service.eliminarFila(filaId);
+        service.eliminarFila(nodoId, filaId);
         return ResponseEntity.noContent().build();
     }
 

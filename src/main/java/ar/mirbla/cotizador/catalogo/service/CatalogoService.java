@@ -176,6 +176,7 @@ public class CatalogoService {
         List<ArbolDto.TipoItemDto> tiposDto = tipos.stream()
                 .map(t -> new ArbolDto.TipoItemDto(
                         t.getSlug(),
+                        t.getId(),
                         t.getNombre(),
                         t.getDescripcion(),
                         t.getColor(),

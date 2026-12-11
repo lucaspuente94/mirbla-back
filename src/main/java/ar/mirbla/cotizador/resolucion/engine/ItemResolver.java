@@ -30,6 +30,14 @@ public class ItemResolver {
 
     private final PlantillaDto plantilla;
     private final Map<String, EjeDto> ejesPorId;
+    /** Claves que {@link #armarContexto} pone siempre, además de los ejes y los campos de cada plantilla. */
+    public static final java.util.Set<String> CLAVES_DEL_MOTOR = java.util.Set.of(
+            "nomenclador", "codigo", "familia", "bomba", "motorEstandar",
+            "caudalMax", "caudalMin", "presionMax", "golpes", "materialCabezal",
+            "cantidadBombas", "sistemaCodigo", "cantidadBombasDescripcion", "cantidadBombasTexto",
+            "cantidadValvulasSuccion", "cantidadValvulasImpulsion", "valvulasBombaTexto",
+            "litrosTanque", "litrosBatea", "presionSuccion", "presionImpulsion");
+
     private final Map<String, ValorEjeDto> valoresPorId;
     private final Map<String, BloqueDto> bloquesPorId;
     private final Map<String, FamiliaBombaDto> familiasPorId;
@@ -204,8 +212,7 @@ public class ItemResolver {
                 List<OpcionSistemaDto> elegidas = seleccionadas(valorId);
                 ctx.put(ejeId, elegidas.size() == 1 ? opcionToMap(elegidas.get(0)) : valorId);
             } else {
-                String valorIdCompleto = valorId.contains(":") ? valorId : ejeId + ":" + valorId;
-                ValorEjeDto valor = valoresPorId.get(valorIdCompleto);
+                ValorEjeDto valor = valorDe(ejeId, valorId);
                 ctx.put(ejeId, valor != null ? valorToMap(valor) : valorId);
             }
         }
@@ -407,7 +414,7 @@ public class ItemResolver {
         EjeDto eje = ejesPorId.get(ejeId);
         String valorId = opciones.get(ejeId);
         if (eje == null || valorId == null) return null;
-        ValorEjeDto valor = valoresPorId.get(valorId.contains(":") ? valorId : ejeId + ":" + valorId);
+        ValorEjeDto valor = valorDe(ejeId, valorId);
         if (valor == null || valor.textoComercial() == null || valor.textoComercial().isBlank()) return null;
         return new BloqueResueltoDto("eje_" + ejeId, eje.nombre(), true,
                 List.of(placeholderEngine.resolverPermisivo(valor.textoComercial(), ctx)), List.of(),
@@ -594,9 +601,14 @@ public class ItemResolver {
         if (isNuevoFormato(v)) {
             return seleccionadas(v).stream().map(this::codigoDePosicion).findFirst().orElse(def);
         }
-        String idCompleto = v.contains(":") ? v : ejeId + ":" + v;
-        ValorEjeDto valor = valoresPorId.get(idCompleto);
+        ValorEjeDto valor = valorDe(ejeId, v);
         return valor != null ? valor.codigoCorto() : def;
+    }
+
+    // Los valores se identifican como "eje:valor"; los cargados antes de exigirlo quedaron sin el prefijo.
+    private ValorEjeDto valorDe(String ejeId, String valorId) {
+        ValorEjeDto valor = valoresPorId.get(valorId.contains(":") ? valorId : ejeId + ":" + valorId);
+        return valor != null ? valor : valoresPorId.get(valorId);
     }
 
     private int getLitrosTanque(Map<String, String> opciones) {

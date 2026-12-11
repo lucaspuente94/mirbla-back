@@ -50,7 +50,7 @@ public class PlantillaSistema {
     /** Datos fijos del ítem: {ancho, profundidad, alto, peso, presionSuccionBar}. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "campos_adicionales", columnDefinition = "jsonb")
-    private String camposAdicionales;
+    private String camposAdicionales = "{}";
 
     @Column(name = "soporta_equipos", nullable = false)
     private boolean soportaEquipos = false;

@@ -12,8 +12,10 @@ public record ArbolDto(List<TipoItemDto> tipos, List<NodoCatalogoDto> nodos) {
         this(tipos, List.of());
     }
 
+    /** {@code id} es el slug que usan las plantillas; {@code tipoItemId}, la clave para editar la categoría. */
     public record TipoItemDto(
             String id,
+            Integer tipoItemId,
             String nombre,
             String descripcion,
             String color,

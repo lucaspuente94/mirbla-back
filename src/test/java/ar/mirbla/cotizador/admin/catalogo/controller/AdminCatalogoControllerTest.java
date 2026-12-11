@@ -194,6 +194,89 @@ class AdminCatalogoControllerTest extends TestcontainersBase {
         assertThat(delResp.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     }
 
+    // ── Crear no pisa, valores con prefijo, desempeño validado ────────────────
+
+    @Test
+    @DisplayName("Crear un eje con un id que ya existe retorna 409 y no pisa el existente")
+    void crearEje_idExistente_retorna409() {
+        String ejeId = "ejeDup_" + System.currentTimeMillis();
+        assertThat(post("/ejes", Map.of("id", ejeId, "nombre", "Original", "requerido", false)).getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+
+        ResponseEntity<JsonNode> repetido = post("/ejes", Map.of("id", ejeId, "nombre", "Otro", "requerido", true));
+
+        assertThat(repetido.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(repetido.getBody().get("error").asText()).contains("Original");
+    }
+
+    @Test
+    @DisplayName("Un valor se guarda como eje:valor, y un eliminado se reactiva al volver a crearlo")
+    void crearValor_agregaPrefijoYReactiva() {
+        String ejeId = "ejeVal_" + System.currentTimeMillis();
+        post("/ejes", Map.of("id", ejeId, "nombre", "Eje con valores", "requerido", false));
+        Map<String, Object> valor = Map.of("id", "si", "etiqueta", "Sí", "codigoCorto", "SI", "orden", 0);
+
+        ResponseEntity<JsonNode> creado = post("/ejes/" + ejeId + "/valores", valor);
+        assertThat(creado.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(creado.getBody().get("id").asText()).isEqualTo(ejeId + ":si");
+
+        assertThat(post("/ejes/" + ejeId + "/valores", valor).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        restTemplate.exchange("/api/v1/admin/catalogo/ejes/" + ejeId + "/valores/" + ejeId + ":si",
+                HttpMethod.DELETE, new HttpEntity<>(headersConToken(adminToken)), Void.class);
+        ResponseEntity<JsonNode> recreado = post("/ejes/" + ejeId + "/valores", valor);
+        assertThat(recreado.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(recreado.getBody().get("activo").asBoolean()).isTrue();
+    }
+
+    @Test
+    @DisplayName("La tabla de desempeño rechaza valores en cero y filas repetidas, y conserva el material del cabezal")
+    void filaDesempeno_validaYConservaDescripcion() {
+        JsonNode arbol = restTemplate.exchange("/api/v1/catalogo/familias", HttpMethod.GET,
+                new HttpEntity<>(headersConToken(adminToken)), JsonNode.class).getBody();
+        String modeloId = arbol.get(0).get("modelos").get(0).get("id").asText();
+        String filas = "/nodos/" + modeloId + "/desempeno";
+        int golpes = 900 + (int) (System.currentTimeMillis() % 9000);
+
+        assertThat(post(filas, Map.of("golpesPorMinuto", golpes, "cabezalCodigo", "ZZ",
+                "caudalMinLh", 0, "caudalMaxLh", 5, "presionMaxBar", 10)).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        Map<String, Object> fila = Map.of("golpesPorMinuto", golpes, "cabezalCodigo", "ZZ",
+                "cabezalDescripcion", "Titanio", "caudalMinLh", 1, "caudalMaxLh", 5, "presionMaxBar", 10);
+        ResponseEntity<JsonNode> creada = post(filas, fila);
+        assertThat(creada.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(post(filas, fila).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+
+        String filaUrl = "/api/v1/admin/catalogo" + filas + "/" + creada.getBody().get("id").asInt();
+        ResponseEntity<JsonNode> editada = restTemplate.exchange(filaUrl, HttpMethod.PUT,
+                new HttpEntity<>(Map.of("golpesPorMinuto", golpes, "cabezalCodigo", "ZZ",
+                        "caudalMinLh", 2, "caudalMaxLh", 6, "presionMaxBar", 10), headersConToken(adminToken)),
+                JsonNode.class);
+        assertThat(editada.getBody().get("cabezalDescripcion").asText()).isEqualTo("Titanio");
+
+        restTemplate.exchange(filaUrl, HttpMethod.DELETE, new HttpEntity<>(headersConToken(adminToken)), Void.class);
+    }
+
+    @Test
+    @DisplayName("Los placeholders que el catálogo no conoce se informan; los conocidos no")
+    void placeholdersDesconocidos_informaSoloLosMalEscritos() {
+        ResponseEntity<JsonNode> resp = restTemplate.exchange(
+                "/api/v1/admin/catalogo/placeholders/desconocidos", HttpMethod.POST,
+                new HttpEntity<>(java.util.List.of("Tanque de {litrosTanque} L y batea de {litrosTanke} L, {familia.nombre}"),
+                        headersConToken(adminToken)),
+                JsonNode.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resp.getBody()).hasSize(1);
+        assertThat(resp.getBody().get(0).asText()).isEqualTo("{litrosTanke}");
+    }
+
+    private ResponseEntity<JsonNode> post(String ruta, Object cuerpo) {
+        return restTemplate.exchange("/api/v1/admin/catalogo" + ruta, HttpMethod.POST,
+                new HttpEntity<>(cuerpo, headersConToken(adminToken)), JsonNode.class);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private String obtenerOCrearToken(String email, Rol rol) {

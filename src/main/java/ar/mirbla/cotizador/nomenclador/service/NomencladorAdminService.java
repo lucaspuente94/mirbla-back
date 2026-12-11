@@ -76,6 +76,7 @@ public class NomencladorAdminService {
         nueva.setSeleccion(dto.seleccion());
         nueva.setOrden((short) numero);
         nueva.setActivo(dto.activo());
+        nueva.setObligatorio(dto.obligatorio());
         posicionRepo.save(nueva);
         registrar("posicion", nueva.getId(), "alta", null, json(nueva), usuario);
         return new PosicionDto(nueva.getId(), nueva.getNumero(), nueva.getNombreClave(), nueva.getEtiqueta(),
@@ -85,6 +86,10 @@ public class NomencladorAdminService {
     public void actualizarPosicion(String id, PosicionRequestDto dto, String usuario) {
         NomencladorPosicion posicion = posicion(id);
         String antes = json(posicion);
+        if (posicion.isActivo() && !dto.activo() && reglaRepo.findAll().stream().anyMatch(r -> r.getPosicionId().equals(id))) {
+            throw new ConflictException("Hay reglas que dependen de la posición " + posicion.getNumero()
+                    + ". Cambiá o borrá esas reglas antes de desactivarla.");
+        }
         posicion.setEtiqueta(dto.etiqueta().trim());
         posicion.setSeleccion(dto.seleccion());
         posicion.setActivo(dto.activo());
@@ -96,6 +101,9 @@ public class NomencladorAdminService {
     /** Borra la posición con sus códigos. Las cotizaciones ya emitidas conservan su texto. */
     public void eliminarPosicion(String id, String usuario) {
         NomencladorPosicion posicion = posicion(id);
+        if (SeleccionNomenclador.CLAVE_MODELO_BOMBA.equals(posicion.getNombreClave())) {
+            throw new ConflictException("La posición del modelo de bomba forma parte del código y no puede eliminarse.");
+        }
         boolean enReglas = reglaRepo.findAll().stream()
                 .anyMatch(r -> r.getPosicionId().equals(id) || esODesciendeDe(r.getObjetivo(), id));
         if (enReglas) {
@@ -119,7 +127,7 @@ public class NomencladorAdminService {
         nuevo.setId(id);
         nuevo.setPosicionId(posicionId);
         nuevo.setCodigo(codigo);
-        nuevo.setOrden((short) codigoRepo.findByPosicionIdOrderByOrden(posicionId).size());
+        nuevo.setOrden(alFinal(codigoRepo.findByPosicionIdOrderByOrden(posicionId).stream().map(NomencladorCodigo::getOrden)));
         aplicar(nuevo, dto);
         codigoRepo.save(nuevo);
         registrar("codigo", id, "alta", null, json(nuevo), usuario);
@@ -133,6 +141,7 @@ public class NomencladorAdminService {
         if (cambiaElCodigo(dto, codigo.getCodigo())) {
             codigo = renombrado(codigo, codigoRequerido(dto));
         }
+        exigirReglasVigentes(codigo, dto);
         aplicar(codigo, dto);
         codigoRepo.save(codigo);
         registrar("codigo", codigo.getId(), "edicion", antes, json(codigo), usuario);
@@ -169,7 +178,11 @@ public class NomencladorAdminService {
     public void renombrarLista(Integer id, ListaSubRequestDto dto, String usuario) {
         NomencladorListaSub lista = lista(id);
         String antes = json(lista);
-        lista.setNombre(dto.nombre().trim());
+        String nombre = dto.nombre().trim();
+        if (!nombre.equalsIgnoreCase(lista.getNombre()) && listaRepo.existsByNombreIgnoreCase(nombre)) {
+            throw new ConflictException("Ya existe una lista de sub-códigos llamada " + nombre);
+        }
+        lista.setNombre(nombre);
         listaRepo.save(lista);
         registrar("lista", String.valueOf(id), "edicion", antes, json(lista), usuario);
     }
@@ -197,7 +210,7 @@ public class NomencladorAdminService {
         NomencladorSubcodigo nuevo = new NomencladorSubcodigo();
         nuevo.setListaId(listaId);
         nuevo.setCodigo(codigo);
-        nuevo.setOrden((short) subcodigoRepo.findByListaIdOrderByOrden(listaId).size());
+        nuevo.setOrden(alFinal(subcodigoRepo.findByListaIdOrderByOrden(listaId).stream().map(NomencladorSubcodigo::getOrden)));
         aplicar(nuevo, dto);
         subcodigoRepo.save(nuevo);
         registrar("subcodigo", String.valueOf(nuevo.getId()), "alta", null, json(nuevo), usuario);
@@ -215,6 +228,9 @@ public class NomencladorAdminService {
                 throw new ConflictException("Ya existe el sub-código " + nuevo + " en la lista");
             }
             subcodigo.setCodigo(nuevo);
+        }
+        if (subcodigo.isActivo() && !dto.activo()) {
+            exigirSinReglas(subcodigo);
         }
         aplicar(subcodigo, dto);
         subcodigoRepo.save(subcodigo);
@@ -289,8 +305,21 @@ public class NomencladorAdminService {
 
     private void aplicar(NomencladorRegla regla, ReglaRequestDto dto) {
         posicion(dto.posicionId());
-        posicion(dto.objetivo().split("\\.", 2)[0]);
-        regla.setObjetivo(dto.objetivo().trim());
+        String objetivo = dto.objetivo().trim();
+        String[] tramos = objetivo.split("\\.");
+        posicion(tramos[0]);
+        if (tramos[0].equals(dto.posicionId())) {
+            throw new IllegalArgumentException("La regla no puede depender de la misma posición a la que aplica.");
+        }
+        if (tramos.length > 1 && !codigoRepo.existsById(tramos[0] + "." + tramos[1])) {
+            throw new IllegalArgumentException("El código al que aplica la regla no existe: " + objetivo);
+        }
+        dto.codigos().forEach(c -> {
+            if (!codigoRepo.existsById(NomencladorConsultaService.idHijo(dto.posicionId(), c.split("\\.")[0]))) {
+                throw new IllegalArgumentException("El código " + c + " no existe en la posición de la que depende la regla.");
+            }
+        });
+        regla.setObjetivo(objetivo);
         regla.setTipo(dto.tipo());
         regla.setPosicionId(dto.posicionId());
         regla.setCodigos(dto.codigos());
@@ -334,6 +363,28 @@ public class NomencladorAdminService {
             throw new ConflictException("Hay una regla que usa el código " + codigo.getCodigo()
                     + ". Cambiá o borrá esa regla primero.");
         }
+    }
+
+    /** Quitar la lista de sub-códigos o desactivar el código dejaría reglas apuntando a algo que ya no se puede elegir. */
+    private void exigirReglasVigentes(NomencladorCodigo codigo, CodigoRequestDto dto) {
+        boolean pierdeSubcodigos = codigo.getListaSubId() != null && !codigo.getListaSubId().equals(dto.listaSubId());
+        boolean seDesactiva = codigo.isActivo() && !dto.activo();
+        boolean colgada = reglaRepo.findAll().stream().anyMatch(r -> {
+            boolean esCondicion = r.getPosicionId().equals(codigo.getPosicionId());
+            boolean sobreSubcodigo = r.getObjetivo().startsWith(codigo.getId() + ".")
+                    || esCondicion && r.getCodigos().stream().anyMatch(c -> c.startsWith(codigo.getCodigo() + "."));
+            boolean sobreElCodigo = esCondicion
+                    && r.getCodigos().stream().anyMatch(c -> esODesciendeDe(c, codigo.getCodigo()));
+            return pierdeSubcodigos && sobreSubcodigo || seDesactiva && sobreElCodigo;
+        });
+        if (colgada) {
+            throw new ConflictException("Hay una regla que depende del código " + codigo.getCodigo()
+                    + ". Cambiá o borrá esa regla primero.");
+        }
+    }
+
+    private static short alFinal(java.util.stream.Stream<Short> ordenes) {
+        return (short) (ordenes.mapToInt(Short::intValue).max().orElse(-1) + 1);
     }
 
     private void exigirSinReglas(NomencladorSubcodigo subcodigo) {

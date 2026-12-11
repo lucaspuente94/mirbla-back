@@ -40,6 +40,7 @@ import java.util.*;
 public class AdminCatalogoService {
 
     private static final Logger log = LoggerFactory.getLogger(AdminCatalogoService.class);
+    private static final Set<String> TIPOS_DE_BLOQUE = Set.of("parrafo", "tabla", "imagen", "titulo", "especial");
 
     private final TipoItemRepository tipoItemRepo;
     private final NodoCatalogoRepository nodoRepo;
@@ -95,8 +96,10 @@ public class AdminCatalogoService {
         TipoItem t = new TipoItem();
         t.setNombre(dto.nombre());
         t.setDescripcion(dto.descripcion());
-        t.setSlug(dto.slug() != null ? dto.slug()
-                : dto.nombre().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", ""));
+        t.setSlug(dto.slug() != null ? dto.slug() : slugDe(dto.nombre()));
+        if (tipoItemRepo.existsBySlug(t.getSlug())) {
+            throw new ConflictException("Ya existe una categoría con ese nombre.");
+        }
         return tipoItemRepo.save(t);
     }
 
@@ -128,7 +131,7 @@ public class AdminCatalogoService {
         TipoItem t = tipoItemRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("TipoItem no encontrado: " + id));
         if (tipoItemRepo.tieneItemsActivos(id)) {
-            throw new ConflictException("El tipo de ítem tiene plantillas activas y no puede eliminarse");
+            throw new ConflictException("La categoría tiene productos: eliminá o mové sus productos antes de eliminarla.");
         }
         t.setActivo(false);
         tipoItemRepo.save(t);
@@ -140,8 +143,12 @@ public class AdminCatalogoService {
 
     @Transactional
     public NodoCatalogo crearNodo(NodoCatalogoRequestDto dto) {
-        NodoCatalogo n = new NodoCatalogo();
+        NodoCatalogo n = nodoRepo.findById(dto.id()).orElseGet(NodoCatalogo::new);
+        if (n.getId() != null && n.isActivo()) {
+            throw new ConflictException("Ya existe «" + n.getNombre() + "» con el código " + dto.id() + ".");
+        }
         aplicarDatosNodo(n, dto);
+        n.setActivo(true);
         return nodoRepo.save(n);
     }
 
@@ -158,7 +165,10 @@ public class AdminCatalogoService {
         NodoCatalogo n = nodoRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("NodoCatalogo no encontrado: " + id));
         if (nodoRepo.tieneHijosActivos(id)) {
-            throw new ConflictException("El nodo tiene hijos activos y no puede eliminarse");
+            throw new ConflictException("«" + n.getNombre() + "» tiene modelos: eliminá primero sus modelos.");
+        }
+        if (nodoRepo.esUsadoPorItems(id)) {
+            throw new ConflictException("«" + n.getNombre() + "» está en cotizaciones existentes y no puede eliminarse.");
         }
         n.setActivo(false);
         nodoRepo.save(n);
@@ -197,10 +207,12 @@ public class AdminCatalogoService {
      * Agrega una fila a la tabla de desempeño de un nodo (ex-modelo).
      */
     @Transactional
-    public TablaDesempeno crearFila(String nodoId, TablaDesempeno fila) {
+    public TablaDesempeno crearFila(String nodoId, FilaDesempenoRequestDto dto) {
         nodoRepo.findById(nodoId)
                 .orElseThrow(() -> new NoSuchElementException("NodoCatalogo no encontrado: " + nodoId));
+        TablaDesempeno fila = new TablaDesempeno();
         fila.setModeloId(nodoId);
+        aplicarDatosFila(fila, dto);
         return tablaRepo.save(fila);
     }
 
@@ -212,16 +224,39 @@ public class AdminCatalogoService {
      * @return fila actualizada
      */
     @Transactional
-    public TablaDesempeno actualizarFila(Integer filaId, TablaDesempeno datos) {
-        TablaDesempeno t = tablaRepo.findById(filaId)
-                .orElseThrow(() -> new NoSuchElementException("Fila de desempeño no encontrada: " + filaId));
-        t.setGolpesPorMinuto(datos.getGolpesPorMinuto());
-        t.setCabezalCodigo(datos.getCabezalCodigo());
-        t.setCabezalDescripcion(datos.getCabezalDescripcion());
-        t.setCaudalMinLh(datos.getCaudalMinLh());
-        t.setCaudalMaxLh(datos.getCaudalMaxLh());
-        t.setPresionMaxBar(datos.getPresionMaxBar());
+    public TablaDesempeno actualizarFila(String nodoId, Integer filaId, FilaDesempenoRequestDto dto) {
+        TablaDesempeno t = filaDelModelo(nodoId, filaId);
+        aplicarDatosFila(t, dto);
         return tablaRepo.save(t);
+    }
+
+    private TablaDesempeno filaDelModelo(String nodoId, Integer filaId) {
+        return tablaRepo.findById(filaId)
+                .filter(t -> t.getModeloId().equals(nodoId))
+                .orElseThrow(() -> new NoSuchElementException("Fila de desempeño no encontrada: " + filaId));
+    }
+
+    private void aplicarDatosFila(TablaDesempeno t, FilaDesempenoRequestDto dto) {
+        if (dto.caudalMinLh().compareTo(dto.caudalMaxLh()) > 0) {
+            throw new IllegalArgumentException("El caudal mínimo no puede superar al máximo.");
+        }
+        String cabezal = dto.cabezalCodigo().trim();
+        boolean repetida = tablaRepo.findByModeloId(t.getModeloId()).stream()
+                .anyMatch(otra -> !otra.getId().equals(t.getId())
+                        && otra.getGolpesPorMinuto().equals(dto.golpesPorMinuto())
+                        && otra.getCabezalCodigo().equals(cabezal));
+        if (repetida) {
+            throw new ConflictException("Ya hay una fila con " + dto.golpesPorMinuto() + " golpes/min y cabezal " + cabezal + ".");
+        }
+        t.setGolpesPorMinuto(dto.golpesPorMinuto());
+        t.setCabezalCodigo(cabezal);
+        // La descripción del cabezal sale impresa en la oferta: si no viaja se conserva la que había.
+        if (dto.cabezalDescripcion() != null) {
+            t.setCabezalDescripcion(dto.cabezalDescripcion().isBlank() ? null : dto.cabezalDescripcion().trim());
+        }
+        t.setCaudalMinLh(dto.caudalMinLh());
+        t.setCaudalMaxLh(dto.caudalMaxLh());
+        t.setPresionMaxBar(dto.presionMaxBar());
     }
 
     /**
@@ -230,10 +265,8 @@ public class AdminCatalogoService {
      * @param filaId id de la fila
      */
     @Transactional
-    public void eliminarFila(Integer filaId) {
-        TablaDesempeno t = tablaRepo.findById(filaId)
-                .orElseThrow(() -> new NoSuchElementException("Fila de desempeño no encontrada: " + filaId));
-        tablaRepo.delete(t);
+    public void eliminarFila(String nodoId, Integer filaId) {
+        tablaRepo.delete(filaDelModelo(nodoId, filaId));
     }
 
     /**
@@ -303,8 +336,12 @@ public class AdminCatalogoService {
      */
     @Transactional
     public Eje crearEje(EjeRequestDto dto) {
-        Eje e = new Eje();
+        Eje e = ejeRepo.findById(dto.id()).orElseGet(Eje::new);
+        if (e.getId() != null && e.isActivo()) {
+            throw new ConflictException("Ya existe la opción «" + e.getNombre() + "» con ese nombre: agregala al producto en lugar de crearla.");
+        }
         aplicarDatosEje(e, dto);
+        e.setActivo(true);
         return ejeRepo.save(e);
     }
 
@@ -354,10 +391,20 @@ public class AdminCatalogoService {
     public ValorEje crearValorEje(String ejeId, ValorEjeRequestDto dto) {
         ejeRepo.findById(ejeId)
                 .orElseThrow(() -> new NoSuchElementException("Eje no encontrado: " + ejeId));
-        ValorEje v = new ValorEje();
-        v.setId(dto.id());
+        // El motor de resolución busca los valores como "eje:valor".
+        String id = dto.id().startsWith(ejeId + ":") ? dto.id() : ejeId + ":" + dto.id();
+        if (id.length() > 100) {
+            throw new IllegalArgumentException("El código del valor es demasiado largo.");
+        }
+        ValorEje v = valorEjeRepo.findById(id).orElseGet(ValorEje::new);
+        if (v.getId() != null && v.isActivo()) {
+            throw new ConflictException("Esa opción ya tiene el valor «" + v.getEtiqueta() + "» con ese código.");
+        }
+        exigirCodigoCortoLibre(ejeId, id, dto.codigoCorto());
+        v.setId(id);
         v.setEjeId(ejeId);
         aplicarDatosValorEje(v, dto);
+        v.setActivo(true);
         return valorEjeRepo.save(v);
     }
 
@@ -372,6 +419,9 @@ public class AdminCatalogoService {
     public ValorEje actualizarValorEje(String id, ValorEjeRequestDto dto) {
         ValorEje v = valorEjeRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("ValorEje no encontrado: " + id));
+        if (dto.codigoCorto() != null && !dto.codigoCorto().equalsIgnoreCase(v.getCodigoCorto())) {
+            exigirCodigoCortoLibre(v.getEjeId(), id, dto.codigoCorto());
+        }
         aplicarDatosValorEje(v, dto);
         return valorEjeRepo.save(v);
     }
@@ -385,8 +435,24 @@ public class AdminCatalogoService {
     public void eliminarValorEje(String id) {
         ValorEje v = valorEjeRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("ValorEje no encontrado: " + id));
+        if (valorEjeRepo.esUsadoPorItems(id)) {
+            throw new ConflictException("«" + v.getEtiqueta() + "» está elegido en cotizaciones existentes y no puede eliminarse.");
+        }
+        if (valorEjeRepo.esValorPorDefecto(id)) {
+            throw new ConflictException("«" + v.getEtiqueta() + "» es el valor por defecto de la opción: elegí otro por defecto antes de eliminarlo.");
+        }
         v.setActivo(false);
         valorEjeRepo.save(v);
+    }
+
+    private void exigirCodigoCortoLibre(String ejeId, String valorId, String codigoCorto) {
+        if (codigoCorto == null || codigoCorto.isBlank()) return;
+        valorEjeRepo.findByEjeIdAndActivoTrueOrderByOrden(ejeId).stream()
+                .filter(otro -> !otro.getId().equals(valorId) && codigoCorto.equalsIgnoreCase(otro.getCodigoCorto()))
+                .findFirst()
+                .ifPresent(otro -> {
+                    throw new ConflictException("El código " + codigoCorto + " ya lo usa «" + otro.getEtiqueta() + "».");
+                });
     }
 
     // ── Bloque ───────────────────────────────────────────────────────────────
@@ -399,8 +465,12 @@ public class AdminCatalogoService {
      */
     @Transactional
     public Bloque crearBloque(BloqueRequestDto dto) {
-        Bloque b = new Bloque();
+        Bloque b = bloqueRepo.findById(dto.id()).orElseGet(Bloque::new);
+        if (b.getId() != null && b.isActivo()) {
+            throw new ConflictException("Ya existe el texto «" + b.getTitulo() + "» con ese título: agregalo al producto en lugar de crearlo.");
+        }
         aplicarDatosBloque(b, dto);
+        b.setActivo(true);
         return bloqueRepo.save(b);
     }
 
@@ -430,7 +500,7 @@ public class AdminCatalogoService {
         Bloque b = bloqueRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Bloque no encontrado: " + id));
         if (bloqueRepo.esUsadoPorPlantillas(id)) {
-            throw new ConflictException("El bloque está referenciado por plantillas y no puede eliminarse");
+            throw new ConflictException("El texto está en uso en productos: quitalo de cada producto antes de eliminarlo.");
         }
         b.setActivo(false);
         bloqueRepo.save(b);
@@ -497,8 +567,12 @@ public class AdminCatalogoService {
      */
     @Transactional
     public PlantillaSistema crearPlantilla(PlantillaRequestDto dto) {
-        PlantillaSistema p = new PlantillaSistema();
+        PlantillaSistema p = plantillaRepo.findById(dto.id()).orElseGet(PlantillaSistema::new);
+        if (p.getId() != null && p.isActivo()) {
+            throw new ConflictException("Ya existe el producto «" + p.getNombre() + "» con el código " + dto.id() + ".");
+        }
         aplicarDatosPlantilla(p, dto);
+        p.setActivo(true);
         return plantillaRepo.save(p);
     }
 
@@ -528,7 +602,7 @@ public class AdminCatalogoService {
         PlantillaSistema p = plantillaRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("PlantillaSistema no encontrada: " + id));
         if (plantillaRepo.tieneItemsActivos(id)) {
-            throw new ConflictException("La plantilla tiene ítems activos en cotizaciones y no puede eliminarse");
+            throw new ConflictException("El producto está en cotizaciones existentes y no puede eliminarse.");
         }
         p.setActivo(false);
         plantillaRepo.save(p);
@@ -562,7 +636,8 @@ public class AdminCatalogoService {
         pe.setPlantillaId(plantillaId);
         pe.setEjeId(dto.ejeId());
         pe.setDefaultValorId(dto.defaultValorId());
-        pe.setOrden(dto.orden());
+        pe.setOrden(dto.orden() > 0 ? dto.orden()
+                : alFinal(plantillaEjeRepo.findByPlantillaIdOrderByOrden(plantillaId).stream().map(PlantillaEje::getOrden)));
         plantillaEjeRepo.save(pe);
     }
 
@@ -590,7 +665,8 @@ public class AdminCatalogoService {
         PlantillaBloque pb = new PlantillaBloque();
         pb.setPlantillaId(plantillaId);
         pb.setBloqueId(dto.bloqueId());
-        pb.setOrden(dto.orden());
+        pb.setOrden(dto.orden() > 0 ? dto.orden()
+                : alFinal(plantillaBloqueRepo.findByPlantillaIdOrderByOrden(plantillaId).stream().map(PlantillaBloque::getOrden)));
         pb.setIncluidoDefault(dto.incluidoDefault());
         plantillaBloqueRepo.save(pb);
     }
@@ -610,10 +686,24 @@ public class AdminCatalogoService {
 
     private void validarJsonCondicion(String condicion) {
         try {
-            objectMapper.readTree(condicion);
+            if (!objectMapper.readTree(condicion).isObject()) {
+                throw new IllegalArgumentException("La condición tiene que ser un objeto {\"opción\": \"valor\"}.");
+            }
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("La condición no es JSON válido: " + e.getOriginalMessage());
         }
+    }
+
+    private static short alFinal(java.util.stream.Stream<Short> ordenes) {
+        return (short) (ordenes.mapToInt(Short::intValue).max().orElse(0) + 1);
+    }
+
+    private static String slugDe(String nombre) {
+        return java.text.Normalizer.normalize(nombre, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase()
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-|-$", "");
     }
 
 
@@ -639,7 +729,12 @@ public class AdminCatalogoService {
     private void aplicarDatosBloque(Bloque b, BloqueRequestDto dto) {
         b.setId(dto.id());
         b.setTitulo(dto.titulo());
-        if (dto.tipoBloque() != null) b.setTipoBloque(dto.tipoBloque());
+        if (dto.tipoBloque() != null) {
+            if (!TIPOS_DE_BLOQUE.contains(dto.tipoBloque())) {
+                throw new IllegalArgumentException("Tipo de texto inválido: " + dto.tipoBloque());
+            }
+            b.setTipoBloque(dto.tipoBloque());
+        }
         b.setEspecial(dto.especial());
         b.setOrdenSugerido(dto.ordenSugerido());
     }

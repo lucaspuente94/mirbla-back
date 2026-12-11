@@ -7,6 +7,7 @@ import ar.mirbla.cotizador.shared.dto.ValidacionComercialErrorDto;
 import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -94,6 +95,13 @@ public class GlobalExceptionHandler {
         return ErrorResponseDto.of(ex.getMessage(), "AUTH_004");
     }
 
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponseDto handleIntegridad(DataIntegrityViolationException ex) {
+        log.warn("Restricción de la base violada: {}", ex.getMostSpecificCause().getMessage());
+        return ErrorResponseDto.of("No se pudo guardar: el dato ya existe, está en uso o supera el largo permitido.", "CONFLICT");
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
     public ErrorResponseDto handleMaxUploadSize(MaxUploadSizeExceededException ex) {
@@ -119,8 +127,6 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ErrorResponseDto handleRuntime(RuntimeException ex) {
         log.error("Error interno no controlado [{}]: {}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
-        String detalle = ex.getClass().getSimpleName()
-                + (ex.getMessage() != null ? ": " + ex.getMessage() : "");
-        return ErrorResponseDto.of(detalle, "SERVER_ERROR");
+        return ErrorResponseDto.of("Ocurrió un error inesperado. Si se repite, avisá al administrador.", "SERVER_ERROR");
     }
 }

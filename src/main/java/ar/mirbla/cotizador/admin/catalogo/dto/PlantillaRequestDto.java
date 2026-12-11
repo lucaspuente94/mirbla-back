@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 public record PlantillaRequestDto(
         @NotBlank @Size(max = 30) String id,
         @NotNull Integer tipoItemId,
-        @NotBlank String nombre,
+        @NotBlank @Size(max = 150) String nombre,
         String descripcion,
         Boolean requiereBomba,
         String svgKey,
