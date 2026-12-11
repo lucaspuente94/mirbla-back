@@ -62,7 +62,7 @@ class PdfTecnicoServiceTest {
                 storageService, r2StorageService, templateEngine, objectMapper, introService);
 
         // StorageService real para tests de token (sin disco: se mockea guardar/leer)
-        PdfProperties pdfProps = new PdfProperties(600_000L, "test-secret-key-para-tests-unitarios");
+        PdfProperties pdfProps = new PdfProperties(600_000L, "test-secret-key-para-tests-unitarios", "");
         StorageProperties storageProps = new StorageProperties("/tmp/test", "/tmp/test/pdfs", "/tmp/test/imagenes");
         realStorageService = new StorageService(pdfProps, storageProps);
     }
@@ -158,7 +158,7 @@ class PdfTecnicoServiceTest {
         // Generar un token con expiración ya pasada
         // Usamos StorageService real con tiempo negativo mediante reflexión indirecta:
         // creamos un token con expiry en el pasado
-        PdfProperties pdfPropsCorto = new PdfProperties(-1L, "test-secret-key-para-tests-unitarios");
+        PdfProperties pdfPropsCorto = new PdfProperties(-1L, "test-secret-key-para-tests-unitarios", "");
         StorageProperties storageProps = new StorageProperties("/tmp/test", "/tmp/test/pdfs", "/tmp/test/imagenes");
         StorageService svc = new StorageService(pdfPropsCorto, storageProps);
 

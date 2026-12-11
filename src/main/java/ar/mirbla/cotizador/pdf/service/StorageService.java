@@ -80,7 +80,8 @@ public class StorageService {
         String token = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString((payload + ":" + hmac).getBytes(StandardCharsets.UTF_8));
 
-        String url = "/api/v1/pdf/download/" + URLEncoder.encode(token, StandardCharsets.UTF_8);
+        String base = pdfProperties.baseUrl() == null ? "" : pdfProperties.baseUrl().stripTrailing();
+        String url = base + "/api/v1/pdf/download/" + URLEncoder.encode(token, StandardCharsets.UTF_8);
         return new UrlFirmadaDto(url, token, pdfProperties.downloadTokenExpiryMs());
     }
 

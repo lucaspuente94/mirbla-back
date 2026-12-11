@@ -13,5 +13,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "app.pdf")
 public record PdfProperties(
         long downloadTokenExpiryMs,
-        String downloadSecret
+        String downloadSecret,
+        String baseUrl
 ) {}
