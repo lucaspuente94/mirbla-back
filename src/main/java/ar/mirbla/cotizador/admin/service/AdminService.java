@@ -120,6 +120,7 @@ public class AdminService {
     public UsuarioResumenDto cambiarRoles(Integer id, java.util.Set<Rol> roles) {
         Usuario u = usuarioRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Usuario no encontrado: " + id));
+        if (!roles.contains(Rol.ADMIN)) exigirOtroAdministrador(u);
         u.setRoles(roles);
         usuarioRepo.save(u);
         log.info("Roles actualizados usuario id={} roles={}", id, roles);
@@ -146,9 +147,16 @@ public class AdminService {
     public void deshabilitar(Integer id) {
         Usuario u = usuarioRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Usuario no encontrado: " + id));
+        exigirOtroAdministrador(u);
         u.setActivo(false);
         usuarioRepo.save(u);
         log.info("Usuario deshabilitado id={}", id);
+    }
+
+    private void exigirOtroAdministrador(Usuario u) {
+        if (u.isActivo() && u.hasRol(Rol.ADMIN) && !usuarioRepo.hayOtroActivoConRol(Rol.ADMIN, u.getId())) {
+            throw new ConflictException(u.getNombre() + " es el único administrador activo: nombrá otro antes de sacarlo.");
+        }
     }
 
     @Transactional

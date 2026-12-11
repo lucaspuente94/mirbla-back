@@ -5,6 +5,7 @@ import ar.mirbla.cotizador.auth.dto.LoginRequestDto;
 import ar.mirbla.cotizador.auth.dto.LoginResponseDto;
 import ar.mirbla.cotizador.auth.dto.RefreshRequestDto;
 import ar.mirbla.cotizador.auth.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,11 +30,11 @@ public class AuthController {
      * Autentica un usuario y retorna par de tokens.
      *
      * @param request email y contraseña
-     * @return 200 con tokens y datos del usuario; 401 si las credenciales son incorrectas
+     * @return 200 con tokens y datos del usuario; 401 si las credenciales son incorrectas; 429 si acumuló intentos fallidos
      */
     @PostMapping("/login")
-    public LoginResponseDto login(@Valid @RequestBody LoginRequestDto request) {
-        return authService.login(request.email(), request.password());
+    public LoginResponseDto login(@Valid @RequestBody LoginRequestDto request, HttpServletRequest http) {
+        return authService.login(request.email(), request.password(), http.getRemoteAddr());
     }
 
     /**

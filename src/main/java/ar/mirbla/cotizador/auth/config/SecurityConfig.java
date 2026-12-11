@@ -20,7 +20,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  *   <li>CSRF deshabilitado (SPA con JWT stateless).
  *   <li>Sesión stateless (ningún estado HTTP en servidor).
  *   <li>{@code /api/v1/auth/**} abierto sin autenticación.
- *   <li>{@code /swagger-ui/**} y {@code /api-docs/**} abiertos (solo dev).
  *   <li>Todo lo demás requiere autenticación.
  *   <li>Los endpoints de Actuator están deshabilitados en este perfil.
  * </ul>
@@ -45,7 +44,6 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         // La descarga se abre en otra pestaña, sin cabecera de sesión: la protege el token firmado.
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/pdf/download/**").permitAll()
-                        .requestMatchers("/swagger-ui/**", "/api-docs/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()
                 )
                 // Sin esto Spring responde 403 al token vencido y el front no distingue "renová la sesión" de "sin permiso".

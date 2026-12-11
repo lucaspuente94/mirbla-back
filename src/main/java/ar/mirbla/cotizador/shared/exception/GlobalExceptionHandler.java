@@ -87,6 +87,13 @@ public class GlobalExceptionHandler {
         return ErrorResponseDto.of(ex.getMessage(), "CONFLICT");
     }
 
+    @ExceptionHandler(DemasiadosIntentosException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ErrorResponseDto handleDemasiadosIntentos(DemasiadosIntentosException ex) {
+        log.warn("Ingreso bloqueado por intentos fallidos");
+        return ErrorResponseDto.of(ex.getMessage(), "AUTH_004");
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
     public ErrorResponseDto handleMaxUploadSize(MaxUploadSizeExceededException ex) {

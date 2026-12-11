@@ -1,7 +1,8 @@
 package ar.mirbla.cotizador.auth.filter;
 
-import ar.mirbla.cotizador.auth.entity.Rol;
+import ar.mirbla.cotizador.auth.entity.Usuario;
 import ar.mirbla.cotizador.auth.repository.RefreshTokenRevocadoRepository;
+import ar.mirbla.cotizador.auth.repository.UsuarioRepository;
 import ar.mirbla.cotizador.auth.service.JwtService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
@@ -19,13 +20,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Filtro de autenticación JWT. Extrae el Bearer token del header {@code Authorization},
  * verifica la firma y vigencia, comprueba que el JTI no esté revocado y coloca
  * la autenticación en el {@link SecurityContextHolder}.
+ *
+ * <p>Los roles se leen de la base en cada pedido y no del token: deshabilitar un usuario
+ * o cambiarle los roles tiene efecto inmediato, sin esperar a que el token venza.
  *
  * <p>Los tokens de tipo {@code refresh} son rechazados en este filtro; solo se
  * aceptan tokens de acceso.
@@ -38,10 +42,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final RefreshTokenRevocadoRepository revocadoRepo;
+    private final UsuarioRepository usuarioRepo;
 
-    public JwtAuthFilter(JwtService jwtService, RefreshTokenRevocadoRepository revocadoRepo) {
+    public JwtAuthFilter(JwtService jwtService, RefreshTokenRevocadoRepository revocadoRepo, UsuarioRepository usuarioRepo) {
         this.jwtService = jwtService;
         this.revocadoRepo = revocadoRepo;
+        this.usuarioRepo = usuarioRepo;
     }
 
     @Override
@@ -77,16 +83,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 return;
             }
 
-            String email = claims.getSubject();
-            @SuppressWarnings("unchecked")
-            java.util.List<String> rolesRaw = (java.util.List<String>) claims.get("roles");
-            var authorities = (rolesRaw != null ? rolesRaw : java.util.List.of())
-                    .stream()
-                    .map(r -> new SimpleGrantedAuthority("ROLE_" + r))
+            Optional<Usuario> usuario = usuarioRepo.findByEmail(claims.getSubject()).filter(Usuario::isActivo);
+            if (usuario.isEmpty()) {
+                log.debug("Token de un usuario inexistente o deshabilitado");
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            var authorities = usuario.get().getRoles().stream()
+                    .map(r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
                     .toList();
 
             var auth = new UsernamePasswordAuthenticationToken(
-                    email, null, authorities
+                    usuario.get().getEmail(), null, authorities
             );
             SecurityContextHolder.getContext().setAuthentication(auth);
 

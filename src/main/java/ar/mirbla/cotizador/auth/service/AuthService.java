@@ -32,17 +32,20 @@ public class AuthService {
     private final RefreshTokenRevocadoRepository revocadoRepo;
     private final JwtService jwtService;
     private final PasswordService passwordService;
+    private final IntentosLogin intentosLogin;
 
     public AuthService(
             UsuarioRepository usuarioRepo,
             RefreshTokenRevocadoRepository revocadoRepo,
             JwtService jwtService,
-            PasswordService passwordService
+            PasswordService passwordService,
+            IntentosLogin intentosLogin
     ) {
         this.usuarioRepo = usuarioRepo;
         this.revocadoRepo = revocadoRepo;
         this.jwtService = jwtService;
         this.passwordService = passwordService;
+        this.intentosLogin = intentosLogin;
     }
 
     /**
@@ -50,20 +53,23 @@ public class AuthService {
      *
      * @param email    email del usuario
      * @param password contraseña en texto plano
+     * @param origen   dirección desde la que llega el pedido
      * @return par de tokens y datos básicos del usuario
      * @throws BadCredentialsException si las credenciales son incorrectas o el usuario está inactivo
      */
     @Transactional(readOnly = true)
-    public LoginResponseDto login(String email, String password) {
+    public LoginResponseDto login(String email, String password, String origen) {
+        intentosLogin.exigirDisponible(email, origen);
+
         var usuario = usuarioRepo.findByEmail(email)
                 .filter(Usuario::isActivo)
-                .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
+                .filter(u -> passwordService.verificar(password, u.getPasswordHash()))
+                .orElseThrow(() -> {
+                    intentosLogin.registrarFallo(email, origen);
+                    return new BadCredentialsException("Credenciales inválidas");
+                });
 
-        if (!passwordService.verificar(password, usuario.getPasswordHash())) {
-            log.debug("Contraseña incorrecta para email {}", email);
-            throw new BadCredentialsException("Credenciales inválidas");
-        }
-
+        intentosLogin.registrarIngreso(email);
         return buildResponse(usuario);
     }
 

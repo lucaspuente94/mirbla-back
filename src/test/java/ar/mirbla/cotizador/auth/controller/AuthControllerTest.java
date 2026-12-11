@@ -176,6 +176,70 @@ class AuthControllerTest extends TestcontainersBase {
     }
 
     @Test
+    @DisplayName("Tras cinco ingresos fallidos el email queda bloqueado con 429")
+    void login_cincoFallos_bloqueaElEmail() {
+        Map<String, String> body = Map.of("email", "fuerza-bruta@mirbla.com", "password", "incorrecta");
+
+        for (int intento = 0; intento < 5; intento++) {
+            assertThat(restTemplate.postForEntity("/api/v1/auth/login", body, Map.class).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+        }
+
+        ResponseEntity<Map> bloqueado = restTemplate.postForEntity("/api/v1/auth/login", body, Map.class);
+        assertThat(bloqueado.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat((String) bloqueado.getBody().get("error")).contains("Demasiados intentos");
+    }
+
+    @Test
+    @DisplayName("El token de un usuario deshabilitado deja de servir en el acto")
+    void usuarioDeshabilitado_tokenVigente_retorna401() {
+        HttpEntity<Void> request = pedidoCon(tokenDeAcceso());
+
+        Usuario u = usuarioRepo.findByEmail(EMAIL).orElseThrow();
+        u.setActivo(false);
+        usuarioRepo.save(u);
+
+        ResponseEntity<String> resp = restTemplate.exchange(
+                "/api/v1/catalogo/arbol", HttpMethod.GET, request, String.class);
+
+        assertThat(resp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    @DisplayName("Un cambio de rol rige sobre el token ya emitido")
+    void cambioDeRol_tokenVigente_aplicaElRolNuevo() {
+        HttpEntity<Void> request = pedidoCon(tokenDeAcceso());
+        assertThat(restTemplate.exchange("/api/v1/cotizaciones", HttpMethod.GET, request, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+
+        Usuario u = usuarioRepo.findByEmail(EMAIL).orElseThrow();
+        u.setRol(Rol.GESTOR);
+        usuarioRepo.save(u);
+
+        assertThat(restTemplate.exchange("/api/v1/cotizaciones", HttpMethod.GET, request, String.class).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("La documentación de la API no está publicada")
+    void swagger_noEstaDisponible() {
+        assertThat(restTemplate.getForEntity("/swagger-ui.html", String.class).getStatusCode().value()).isIn(401, 404);
+        assertThat(restTemplate.getForEntity("/api-docs", String.class).getStatusCode().value()).isIn(401, 404);
+    }
+
+    private String tokenDeAcceso() {
+        ResponseEntity<Map> login = restTemplate.postForEntity(
+                "/api/v1/auth/login", Map.of("email", EMAIL, "password", PASSWORD), Map.class);
+        return (String) login.getBody().get("accessToken");
+    }
+
+    private HttpEntity<Void> pedidoCon(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        return new HttpEntity<>(headers);
+    }
+
+    @Test
     @DisplayName("Login con payload inválido retorna 400")
     void login_payloadInvalido_retorna400() {
         Map<String, String> body = Map.of("email", "no-es-un-email", "password", "");

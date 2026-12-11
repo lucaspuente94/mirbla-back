@@ -7,6 +7,7 @@ import ar.mirbla.cotizador.resolucion.dto.SugerenciaBombaResultDto;
 import ar.mirbla.cotizador.resolucion.service.ResolucionService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/v1/resolucion")
+@PreAuthorize("hasAnyRole('TECNICO', 'COMERCIAL', 'ADMIN')")
 public class ResolucionController {
 
     private final ResolucionService resolucionService;

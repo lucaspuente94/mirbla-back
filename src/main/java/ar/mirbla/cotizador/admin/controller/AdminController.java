@@ -176,6 +176,7 @@ public class AdminController {
     }
 
     @GetMapping("/parametrias/{clave}")
+    @PreAuthorize("hasRole('ADMIN')")
     public String leerParametria(@PathVariable String clave) {
         return adminService.leerParametria(clave);
     }

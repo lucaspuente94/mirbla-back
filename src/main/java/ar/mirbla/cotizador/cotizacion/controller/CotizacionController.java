@@ -16,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/cotizaciones")
+@PreAuthorize("hasAnyRole('TECNICO', 'COMERCIAL', 'ADMIN')")
 public class CotizacionController {
 
     private final CotizacionService cotizacionService;
